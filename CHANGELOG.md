@@ -5,6 +5,12 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-12-29
+
+### Fixed
+- **iOS Safari Date Input Overflow:** Added `min-width: 0` on `.field` and constrained `.field input[type='date']` (`display: block; width: 100%; min-width: 0; max-width: 100%; -webkit-appearance: none; appearance: none; text-align: left;`) plus left-aligned `::-webkit-date-and-time-value` so native iOS date inputs stay flush inside cards across Expenses, Shifts, and Filters.
+- **iOS Safari `Attach Receipt` Popover Anchor:** Added `position: relative` on `.field` and anchored `.sr-only-input` to `bottom: 22px; left: 72px;` so the iOS Photo Library / Take Photo / Choose File menu opens at the **Attach Receipt** button instead of the top of the screen (fixing both Log Expense and Edit Expense without reintroducing horizontal overflow).
+
 ## [1.0.1] - 2026-12-29
 
 ### Fixed

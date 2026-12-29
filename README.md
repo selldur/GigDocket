@@ -79,8 +79,8 @@
 ### Option 1 — Pre-built Multi-Arch Container (`GHCR`: `amd64` + `arm64`)
 Pull the official non-root image directly from GitHub Container Registry without cloning or building locally:
 ```bash
-podman pull ghcr.io/selldur/gigdocket:1.0.1
-# or: docker pull ghcr.io/selldur/gigdocket:1.0.1
+podman pull ghcr.io/selldur/gigdocket:1.0.2
+# or: docker pull ghcr.io/selldur/gigdocket:1.0.2
 ```
 See [docs/self-hosting.md](./docs/self-hosting.md) for a ready-to-use pull-only `compose.yaml`, reverse proxy configs, NAS notes, and nightly automated backups.
 
