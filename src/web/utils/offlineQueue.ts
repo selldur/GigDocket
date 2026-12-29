@@ -6,6 +6,7 @@ import type {
   NewShiftPayload,
   PublicUser,
   StartShiftPayload,
+  UpdateActiveShiftPayload,
 } from '../api/types.js';
 
 /** IndexedDB database metadata — exact legacy `gigdocket_offline_v1` schema. */
@@ -48,12 +49,25 @@ export interface OfflineEndShiftItem extends BaseQueueItem {
   readonly payload: EndShiftPayload;
 }
 
+export interface OfflineUpdateActiveShiftItem extends BaseQueueItem {
+  readonly kind: 'update_active_shift';
+  readonly activeShiftId: string;
+  readonly payload: UpdateActiveShiftPayload;
+}
+
+export interface OfflineCancelShiftItem extends BaseQueueItem {
+  readonly kind: 'cancel_shift';
+  readonly activeShiftId: string;
+}
+
 /** Discriminated union of all offline mutations persisted in IndexedDB. */
 export type OfflineQueueItem =
   | OfflineCreateShiftItem
   | OfflineCreateExpenseItem
   | OfflineStartShiftItem
-  | OfflineEndShiftItem;
+  | OfflineEndShiftItem
+  | OfflineUpdateActiveShiftItem
+  | OfflineCancelShiftItem;
 
 /** Storage interface implemented by the IndexedDB queue adapter. */
 export interface OfflineQueueStorage {
@@ -104,7 +118,7 @@ export function deriveEffectiveActiveShift(
     return {
       id: localStart.id,
       userId,
-      startOdometer: localStart.payload.startOdometer,
+      startOdometer: localStart.payload.startOdometer ?? null,
       startedAt,
       notes: localStart.payload.notes ?? '',
       createdAt: startedAt,
@@ -113,14 +127,31 @@ export function deriveEffectiveActiveShift(
   }
 
   if (serverActiveShift) {
-    const hasQueuedEnd = queue.some(
+    const hasQueuedTerminal = queue.some(
       (item) =>
         item.userId === userId &&
-        item.kind === 'end_shift' &&
+        (item.kind === 'end_shift' || item.kind === 'cancel_shift') &&
         item.activeShiftId === serverActiveShift.id,
     );
-    if (hasQueuedEnd) {
+    if (hasQueuedTerminal) {
       return null;
+    }
+
+    let latestStartOdoUpdate: OfflineUpdateActiveShiftItem | undefined;
+    for (const item of queue) {
+      if (
+        item.userId === userId &&
+        item.kind === 'update_active_shift' &&
+        item.activeShiftId === serverActiveShift.id
+      ) {
+        latestStartOdoUpdate = item;
+      }
+    }
+    if (latestStartOdoUpdate) {
+      return {
+        ...serverActiveShift,
+        startOdometer: latestStartOdoUpdate.payload.startOdometer,
+      };
     }
   }
 

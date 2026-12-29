@@ -8,6 +8,7 @@ import {
   listShifts,
   openDatabase,
   startActiveShift,
+  updateActiveShiftStartOdometer,
 } from '../../src/core/index.js';
 
 describe('Live shift lifecycle', () => {
@@ -72,6 +73,65 @@ describe('Live shift lifecycle', () => {
       });
       expect(cancelActiveShift(db, admin.id)).toBe(true);
       expect(getActiveShift(db, admin.id)).toBeNull();
+    } finally {
+      closeDatabase(db);
+    }
+  });
+
+  it('supports starting without startOdometer, adding it later, and ending with fallback', async () => {
+    const { db } = openDatabase(':memory:');
+    try {
+      const auth = createAuthService(db, { bootstrapToken: 'boot-secret-xyz' });
+      const admin = await auth.bootstrapAdmin({
+        username: 'driver2',
+        password: 'driver-strong-password-123',
+        bootstrapToken: 'boot-secret-xyz',
+      });
+
+      const pending = startActiveShift(db, admin.id, {
+        startedAt: '2026-12-29T09:00:00.000Z',
+        notes: 'Timer before car',
+      });
+      expect(pending.startOdometer).toBeNull();
+      expect(getActiveShift(db, admin.id)?.startOdometer).toBeNull();
+
+      // Cannot end while start odometer is still missing
+      expect(() =>
+        endActiveShift(db, admin.id, {
+          endOdometer: 10040,
+          platform: 'Uber',
+          grossCents: 5000,
+          endedAt: '2026-12-29T11:00:00.000Z',
+        }),
+      ).toThrow(/Start odometer is required/);
+
+      // Update start odometer when at the car
+      const updated = updateActiveShiftStartOdometer(db, admin.id, {
+        startOdometer: 10010,
+      });
+      expect(updated?.startOdometer).toBe(10010);
+
+      const done = endActiveShift(db, admin.id, {
+        endOdometer: 10040,
+        platform: 'Uber',
+        grossCents: 5000,
+        endedAt: '2026-12-29T11:00:00.000Z',
+      });
+      expect(done.startOdometer).toBe(10010);
+      expect(done.endOdometer).toBe(10040);
+
+      // Fallback start odometer provided directly on end
+      startActiveShift(db, admin.id, {
+        startedAt: '2026-12-29T12:00:00.000Z',
+      });
+      const fallbackDone = endActiveShift(db, admin.id, {
+        startOdometer: 10050,
+        endOdometer: 10080,
+        platform: 'DoorDash',
+        grossCents: 4200,
+        endedAt: '2026-12-29T13:00:00.000Z',
+      });
+      expect(fallbackDone.startOdometer).toBe(10050);
     } finally {
       closeDatabase(db);
     }

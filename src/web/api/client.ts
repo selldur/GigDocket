@@ -20,6 +20,7 @@ import type {
   StartShiftPayload,
   TaxExportScope,
   TaxYearPreview,
+  UpdateActiveShiftPayload,
   UpdatePreferencesInput,
   UserPreferences,
 } from './types.js';
@@ -134,6 +135,12 @@ export const api = {
   startShift: (payload: StartShiftPayload) =>
     requestJson<{ activeShift: ActiveShift }>('/api/shifts/active', {
       method: 'POST',
+      body: payload,
+    }),
+
+  updateActiveShift: (payload: UpdateActiveShiftPayload) =>
+    requestJson<{ activeShift: ActiveShift }>('/api/shifts/active', {
+      method: 'PATCH',
       body: payload,
     }),
 

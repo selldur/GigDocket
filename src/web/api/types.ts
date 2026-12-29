@@ -28,6 +28,7 @@ export type {
   StartShiftInput as StartShiftPayload,
   TaxExportScope,
   TaxYearPreview,
+  UpdateActiveShiftInput as UpdateActiveShiftPayload,
   UpdatePreferencesInput,
   UserPreferences,
 } from '../../core/types.js';

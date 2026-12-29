@@ -23,18 +23,23 @@ export function LiveShiftPill({ activeShift, onEndShift }: LiveShiftPillProps) {
   }, [activeShift.startedAt]);
 
   const elapsed = formatElapsed(activeShift.startedAt, nowMs);
+  const missingStartOdo = activeShift.startOdometer === null;
 
   return (
     <div
       className="live-shift-pill"
       role="region"
-      aria-label={`Live shift active for ${elapsed}, start odometer ${activeShift.startOdometer}`}
+      aria-label={`Live shift active for ${elapsed}, ${
+        missingStartOdo
+          ? 'start odometer needed'
+          : `start odometer ${activeShift.startOdometer}`
+      }`}
     >
       <div className="live-shift-pill-info">
         <span className="live-dot" aria-hidden="true" />
         <span className="live-shift-elapsed tabular">{elapsed}</span>
         <span className="live-shift-odo tabular">
-          · Odo {activeShift.startOdometer}
+          {missingStartOdo ? '· Add start odo' : `· Odo ${activeShift.startOdometer}`}
         </span>
       </div>
       <button
@@ -42,7 +47,7 @@ export function LiveShiftPill({ activeShift, onEndShift }: LiveShiftPillProps) {
         className="live-shift-end-btn"
         onClick={onEndShift}
       >
-        End Shift
+        {missingStartOdo ? 'Add Odo' : 'End Shift'}
       </button>
     </div>
   );

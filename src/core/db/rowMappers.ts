@@ -111,7 +111,7 @@ export function mapActiveShiftRow(row: Record<string, unknown>): ActiveShift {
   return {
     id: asString(row.id, 'id'),
     userId: asString(row.user_id, 'user_id'),
-    startOdometer: asNumber(row.start_odometer, 'start_odometer'),
+    startOdometer: asNullableNumber(row.start_odometer, 'start_odometer'),
     startedAt: asString(row.started_at, 'started_at'),
     notes: asString(row.notes, 'notes'),
     createdAt: asString(row.created_at, 'created_at'),

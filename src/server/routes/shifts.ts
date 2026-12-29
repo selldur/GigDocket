@@ -10,6 +10,8 @@ import {
   newShiftSchema,
   startActiveShift,
   startShiftSchema,
+  updateActiveShiftSchema,
+  updateActiveShiftStartOdometer,
   updateShift,
 } from '../../core/index.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -88,6 +90,29 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
       }
       throw err;
     }
+  });
+
+  routes.patch('/shifts/active', async (c) => {
+    const session = c.get('session');
+    if (!session) {
+      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
+    }
+    const body = await parseJsonBody(
+      c,
+      updateActiveShiftSchema,
+      'Invalid active shift update payload',
+    );
+    if (!body.ok) return body.response;
+
+    const activeShift = updateActiveShiftStartOdometer(
+      deps.db,
+      session.user.id,
+      body.data,
+    );
+    if (!activeShift) {
+      return c.json({ error: 'NOT_FOUND', message: 'No active shift in progress' }, 404);
+    }
+    return c.json({ activeShift });
   });
 
   routes.post('/shifts/active/end', async (c) => {

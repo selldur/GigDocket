@@ -53,6 +53,11 @@ export async function collapseOfflineShiftEnd(
   startItem: OfflineStartShiftItem,
   endPayload: EndShiftPayload,
 ): Promise<void> {
+  const startOdometer =
+    startItem.payload.startOdometer ?? endPayload.startOdometer ?? null;
+  if (startOdometer === null) {
+    throw new Error('Start odometer is required before ending shift.');
+  }
   const shiftDate =
     endPayload.shiftDate ??
     (startItem.payload.startedAt
@@ -66,7 +71,7 @@ export async function collapseOfflineShiftEnd(
   const payload: NewShiftPayload = {
     shiftDate,
     platform: endPayload.platform,
-    startOdometer: startItem.payload.startOdometer,
+    startOdometer,
     endOdometer: endPayload.endOdometer,
     grossCents: endPayload.grossCents,
     tipsCents: endPayload.tipsCents ?? 0,
@@ -110,7 +115,21 @@ export function describeOfflineQueueItem(item: OfflineQueueItem): {
     case 'start_shift':
       return {
         title: 'Live Shift Start',
+        subtitle:
+          item.payload.startOdometer !== undefined &&
+          item.payload.startOdometer !== null
+            ? `Start odo ${item.payload.startOdometer}`
+            : 'Start odo pending',
+      };
+    case 'update_active_shift':
+      return {
+        title: 'Set Start Odometer',
         subtitle: `Start odo ${item.payload.startOdometer}`,
+      };
+    case 'cancel_shift':
+      return {
+        title: 'Live Shift Discard',
+        subtitle: 'Cancel active shift',
       };
     case 'end_shift':
       return {
@@ -142,8 +161,18 @@ async function runFifoSync(
   let syncedCount = 0;
   let failedCount = 0;
   let pausedReason: 'auth_expired' | 'error' | null = null;
+  const failedStartShiftIds = new Set<string>();
 
   for (const item of targets) {
+    if (
+      (item.kind === 'end_shift' ||
+        item.kind === 'cancel_shift' ||
+        item.kind === 'update_active_shift') &&
+      failedStartShiftIds.has(item.activeShiftId)
+    ) {
+      continue;
+    }
+
     let latestItem: OfflineQueueItem = item;
     try {
       await dispatchQueueItem(storage, item, (updated) => {
@@ -160,6 +189,12 @@ async function runFifoSync(
       }
       await storage.put({ ...latestItem, lastError: message });
       pausedReason = 'error';
+      if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+        if (item.kind === 'start_shift') {
+          failedStartShiftIds.add(item.id);
+        }
+        continue;
+      }
       break;
     }
   }
@@ -184,6 +219,19 @@ async function dispatchQueueItem(
       return;
     case 'start_shift':
       await api.startShift(item.payload);
+      return;
+    case 'update_active_shift':
+      await api.updateActiveShift(item.payload);
+      return;
+    case 'cancel_shift':
+      try {
+        await api.cancelActiveShift();
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 404) {
+          return;
+        }
+        throw err;
+      }
       return;
     case 'end_shift':
       await api.endShift(item.payload);

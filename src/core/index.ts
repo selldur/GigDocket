@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './categories.js';
 export * from './validation.js';
 export * from './summary.js';
 export * from './fuel.js';

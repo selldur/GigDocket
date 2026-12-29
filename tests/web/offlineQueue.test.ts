@@ -223,4 +223,140 @@ describe('Offline queue & FIFO sync', () => {
       }),
     ).toBe(true);
   });
+
+  it('skips non-401 4xx conflicts without blocking later items, overlays cancel/update, and collapses deferred startOdometer', async () => {
+    const storage = createMemoryStorage();
+    await storage.put({
+      id: 'q-conflict',
+      userId: 'u1',
+      createdAt: 1,
+      kind: 'create_shift',
+      payload: {
+        shiftDate: '2026-12-29',
+        platform: 'Uber',
+        startOdometer: 100,
+        endOdometer: 110,
+        grossCents: 2000,
+      },
+      lastError: null,
+    });
+    await storage.put({
+      id: 'q-cancel',
+      userId: 'u1',
+      createdAt: 2,
+      kind: 'cancel_shift',
+      activeShiftId: 'srv-active-9',
+      lastError: null,
+    });
+    await storage.put({
+      id: 'q-later',
+      userId: 'u1',
+      createdAt: 3,
+      kind: 'create_shift',
+      payload: {
+        shiftDate: '2026-12-29',
+        platform: 'Lyft',
+        startOdometer: 120,
+        endOdometer: 135,
+        grossCents: 3500,
+      },
+      lastError: null,
+    });
+
+    // Derive overlays update_active_shift and cancel_shift
+    const updatedView = deriveEffectiveActiveShift(
+      {
+        id: 'srv-1',
+        userId: 'u1',
+        startOdometer: null,
+        startedAt: '2026-12-29T10:00:00.000Z',
+        notes: '',
+        createdAt: '2026-12-29T10:00:00.000Z',
+        updatedAt: '2026-12-29T10:00:00.000Z',
+      },
+      [
+        {
+          id: 'q-upd',
+          userId: 'u1',
+          createdAt: 1,
+          kind: 'update_active_shift',
+          activeShiftId: 'srv-1',
+          payload: { startOdometer: 5000 },
+          lastError: null,
+        },
+      ],
+      'u1',
+    );
+    expect(updatedView?.startOdometer).toBe(5000);
+    expect(
+      deriveEffectiveActiveShift(
+        {
+          id: 'srv-active-9',
+          userId: 'u1',
+          startOdometer: 5000,
+          startedAt: '2026-12-29T10:00:00.000Z',
+          notes: '',
+          createdAt: '2026-12-29T10:00:00.000Z',
+          updatedAt: '2026-12-29T10:00:00.000Z',
+        },
+        await storage.list('u1'),
+        'u1',
+      ),
+    ).toBeNull();
+
+    vi.spyOn(api, 'createShift')
+      .mockRejectedValueOnce(new ApiError(409, 'CONFLICT', 'Duplicate shift'))
+      .mockResolvedValueOnce({
+        shift: {
+          id: 'srv-lyft',
+          userId: 'u1',
+          shiftDate: '2026-12-29',
+          platform: 'Lyft',
+          startOdometer: 120,
+          endOdometer: 135,
+          grossCents: 3500,
+          tipsCents: 0,
+          notes: '',
+          startedAt: null,
+          endedAt: null,
+          durationMinutes: null,
+          createdAt: '2026-12-29T12:00:00.000Z',
+          updatedAt: '2026-12-29T12:00:00.000Z',
+        },
+      });
+    // 404 on cancelActiveShift is treated as idempotent success
+    vi.spyOn(api, 'cancelActiveShift').mockRejectedValueOnce(
+      new ApiError(404, 'NOT_FOUND', 'Already cancelled'),
+    );
+
+    const result = await syncUserQueue('u1', { storage });
+    expect(result.failedCount).toBe(1);
+    expect(result.syncedCount).toBe(2);
+    expect(result.pausedReason).toBe('error');
+    const remaining = await storage.list('u1');
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0]?.id).toBe('q-conflict');
+    expect(remaining[0]?.lastError).toBe('Duplicate shift');
+
+    // Collapse offline start without odometer using fallback startOdometer at end
+    const startNoOdo: OfflineStartShiftItem = {
+      id: `${OFFLINE_SHIFT_ID_PREFIX}no-odo`,
+      userId: 'u1',
+      createdAt: 10,
+      kind: 'start_shift',
+      payload: { startedAt: '2026-12-29T10:00:00.000Z' },
+      lastError: null,
+    };
+    await storage.put(startNoOdo);
+    await collapseOfflineShiftEnd(storage, 'u1', startNoOdo, {
+      startOdometer: 2000,
+      endOdometer: 2030,
+      platform: 'Uber',
+      grossCents: 4500,
+      endedAt: '2026-12-29T12:00:00.000Z',
+    });
+    const afterCollapse = await storage.list('u1');
+    const collapsed = afterCollapse.find((i) => i.kind === 'create_shift' && i.id !== 'q-conflict');
+    expect(collapsed?.kind === 'create_shift' ? collapsed.payload.startOdometer : null).toBe(2000);
+  });
 });

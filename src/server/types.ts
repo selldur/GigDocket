@@ -7,7 +7,7 @@ import type {
 } from '../core/index.js';
 
 /** Single-source application version reported by /healthz and /diag. */
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';
 export { SESSION_COOKIE_NAME } from '../core/index.js';
 
 /** Result of evaluating a rate-limit bucket. */

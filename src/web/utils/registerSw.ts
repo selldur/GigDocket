@@ -18,9 +18,10 @@ export function registerServiceWorker(
 
   let disposed = false;
   let refreshing = false;
+  const hadController = Boolean(navigator.serviceWorker.controller);
 
   const handleControllerChange = () => {
-    if (refreshing) return;
+    if (!hadController || refreshing) return;
     refreshing = true;
     window.location.reload();
   };

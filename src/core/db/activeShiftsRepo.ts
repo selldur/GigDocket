@@ -5,11 +5,13 @@ import type {
   EndShiftInput,
   Shift,
   StartShiftInput,
+  UpdateActiveShiftInput,
 } from '../types.js';
 import {
   computeDurationMinutes,
   endShiftSchema,
   startShiftSchema,
+  updateActiveShiftSchema,
 } from '../validation.js';
 import { withTransaction } from './client.js';
 import { mapActiveShiftRow } from './rowMappers.js';
@@ -39,6 +41,7 @@ export function startActiveShift(
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const startedAt = parsed.startedAt ?? now;
+  const startOdometer = parsed.startOdometer ?? null;
   const notes = parsed.notes ?? '';
 
   withTransaction(db, () => {
@@ -53,18 +56,45 @@ export function startActiveShift(
       `INSERT INTO active_shifts (
         id, user_id, start_odometer, started_at, notes, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, userId, parsed.startOdometer, startedAt, notes, now, now);
+    ).run(id, userId, startOdometer, startedAt, notes, now, now);
   });
 
   return {
     id,
     userId,
-    startOdometer: parsed.startOdometer,
+    startOdometer,
     startedAt,
     notes,
     createdAt: now,
     updatedAt: now,
   };
+}
+
+/**
+ * Sets or updates `startOdometer` on the currently active live shift for `userId`.
+ * Returns `null` if no active shift exists.
+ */
+export function updateActiveShiftStartOdometer(
+  db: DatabaseSync,
+  userId: string,
+  input: UpdateActiveShiftInput,
+): ActiveShift | null {
+  const parsed = updateActiveShiftSchema.parse(input);
+  const now = new Date().toISOString();
+
+  return withTransaction<ActiveShift | null>(db, () => {
+    const result = db
+      .prepare(
+        `UPDATE active_shifts
+         SET start_odometer = ?, updated_at = ?
+         WHERE user_id = ?`,
+      )
+      .run(parsed.startOdometer, now, userId);
+    if (Number(result.changes) === 0) {
+      return null;
+    }
+    return getActiveShift(db, userId);
+  });
 }
 
 /**
@@ -93,7 +123,11 @@ export function endActiveShift(
     }
 
     const active = mapActiveShiftRow(row);
-    if (parsed.endOdometer <= active.startOdometer) {
+    const startOdometer = active.startOdometer ?? parsed.startOdometer ?? null;
+    if (startOdometer === null) {
+      throw new Error('Start odometer is required before ending shift');
+    }
+    if (parsed.endOdometer <= startOdometer) {
       throw new Error('End odometer must be strictly greater than start odometer');
     }
 
@@ -114,7 +148,7 @@ export function endActiveShift(
       userId,
       shiftDate,
       parsed.platform,
-      active.startOdometer,
+      startOdometer,
       parsed.endOdometer,
       parsed.grossCents,
       tipsCents,
@@ -136,7 +170,7 @@ export function endActiveShift(
       userId,
       shiftDate,
       platform: parsed.platform,
-      startOdometer: active.startOdometer,
+      startOdometer,
       endOdometer: parsed.endOdometer,
       grossCents: parsed.grossCents,
       tipsCents,

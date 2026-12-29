@@ -21,4 +21,14 @@ describe('Static-shell Service Worker contract (public/sw.js)', () => {
     expect(swSource).toContain("url.pathname.startsWith('/icons/')");
     expect(swSource).toContain("url.pathname === '/manifest.webmanifest'");
   });
+
+  it('supports explicit SKIP_WAITING activation without unconditional skipWaiting in install', () => {
+    expect(swSource).toContain("event.data.type === 'SKIP_WAITING'");
+    expect(swSource).toContain('pruneStaleAssets');
+    const installBlock = swSource.slice(
+      swSource.indexOf("addEventListener('install'"),
+      swSource.indexOf("addEventListener('message'"),
+    );
+    expect(installBlock).not.toContain('skipWaiting');
+  });
 });

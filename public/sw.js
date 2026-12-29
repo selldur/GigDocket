@@ -1,17 +1,25 @@
-const CACHE_NAME = 'gigdocket-shell-v1';
+const CACHE_NAME = 'gigdocket-shell-v2';
 const SHELL_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
   '/icons/icon.svg',
   '/icons/apple-touch-icon.png',
+  '/icons/icon-192.png',
+  '/icons/icon-512.png',
+  '/icons/icon-maskable-512.png',
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_URLS)),
   );
-  self.skipWaiting();
+});
+
+self.addEventListener('message', (event) => {
+  if (event.data && event.data.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -28,6 +36,24 @@ self.addEventListener('activate', (event) => {
       .then(() => self.clients.claim()),
   );
 });
+
+async function pruneStaleAssets(htmlText) {
+  try {
+    const cache = await caches.open(CACHE_NAME);
+    const keys = await cache.keys();
+    await Promise.all(
+      keys.map((req) => {
+        const pathname = new URL(req.url).pathname;
+        if (pathname.startsWith('/assets/') && !htmlText.includes(pathname)) {
+          return cache.delete(req);
+        }
+        return Promise.resolve(false);
+      }),
+    );
+  } catch {
+    // Best-effort CacheStorage pruning.
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
@@ -51,10 +77,12 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           if (response.ok) {
-            const copy = response.clone();
+            const copyForCache = response.clone();
+            const copyForPrune = response.clone();
             void caches
               .open(CACHE_NAME)
-              .then((cache) => cache.put('/index.html', copy));
+              .then((cache) => cache.put('/index.html', copyForCache));
+            void copyForPrune.text().then(pruneStaleAssets);
           }
           return response;
         })

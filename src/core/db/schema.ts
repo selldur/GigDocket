@@ -149,6 +149,31 @@ const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 7,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE active_shifts_v7 (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+          start_odometer REAL CHECK(start_odometer IS NULL OR start_odometer >= 0),
+          started_at TEXT NOT NULL,
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        INSERT INTO active_shifts_v7 (
+          id, user_id, start_odometer, started_at, notes, created_at, updated_at
+        )
+        SELECT id, user_id, start_odometer, started_at, notes, created_at, updated_at
+        FROM active_shifts;
+
+        DROP TABLE active_shifts;
+        ALTER TABLE active_shifts_v7 RENAME TO active_shifts;
+      `);
+    },
+  },
 ];
 
 /**

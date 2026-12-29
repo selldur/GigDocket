@@ -8,7 +8,6 @@ import './styles/sheets.css';
 import './styles/forms.css';
 import './styles/cards.css';
 import './styles/charts.css';
-import { registerServiceWorker } from './utils/registerSw.js';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
@@ -18,5 +17,3 @@ if (rootEl) {
     </StrictMode>,
   );
 }
-
-registerServiceWorker();

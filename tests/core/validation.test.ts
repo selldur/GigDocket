@@ -9,6 +9,8 @@ import {
   newExpenseSchema,
   newShiftSchema,
   parseEnvConfig,
+  startShiftSchema,
+  updateActiveShiftSchema,
   updatePreferencesSchema,
 } from '../../src/core/validation.js';
 
@@ -125,16 +127,32 @@ describe('newExpenseSchema', () => {
       }).success,
     ).toBe(false);
 
-    // Non-car category skips odometer
+    // Non-car & overhead categories skip odometer
+    for (const overhead of ['non_car', 'phone', 'insurance', 'supplies', 'parking_tolls', 'other'] as const) {
+      expect(
+        newExpenseSchema.safeParse({
+          expenseDate: '2026-12-27',
+          category: overhead,
+          amountCents: 2500,
+        }).success,
+      ).toBe(true);
+    }
+
+    // Optional odometer on overhead still enforces valid range
     expect(
       newExpenseSchema.safeParse({
         expenseDate: '2026-12-27',
-        category: 'non_car',
-        amountCents: 2500,
-        store: 'Best Buy',
-        location: 'Downtown',
+        category: 'parking_tolls',
+        amountCents: 1000,
+        odometer: -1,
       }).success,
-    ).toBe(true);
+    ).toBe(false);
+
+    // Live shifts allow starting without odometer and updating it later
+    expect(startShiftSchema.safeParse({}).success).toBe(true);
+    expect(startShiftSchema.safeParse({ startOdometer: null }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ startOdometer: 42100.5 }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ startOdometer: -5 }).success).toBe(false);
 
     expect(
       newExpenseSchema.safeParse({

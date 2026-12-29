@@ -16,10 +16,17 @@ import { useToast } from './hooks/useToast.js';
 import { clearUserDrafts } from './utils/draftCheckpoint.js';
 import { clearCachedPreferences } from './utils/goalPreferences.js';
 import {
+  clearCachedActiveShift,
+  clearCachedPeriodViews,
+  loadCachedActiveShift,
+  saveCachedActiveShift,
+} from './utils/offlineCache.js';
+import {
   clearOfflineUserHint,
   deriveEffectiveActiveShift,
   saveOfflineUserHint,
 } from './utils/offlineQueue.js';
+import { registerServiceWorker } from './utils/registerSw.js';
 
 export type { ToastPayload };
 
@@ -47,14 +54,24 @@ export function App() {
   const [confirmLogout, setConfirmLogout] = useState(false);
   const logoutTimerRef = useRef<number | null>(null);
 
+  const updateActiveShift = useCallback(
+    (nextShift: ActiveShift | null) => {
+      setActiveShift(nextShift);
+      if (user) {
+        saveCachedActiveShift(user.id, nextShift);
+      }
+    },
+    [user],
+  );
+
   const refreshActiveShift = useCallback(async () => {
     try {
       const res = await api.getActiveShift();
-      setActiveShift(res.activeShift);
+      updateActiveShift(res.activeShift);
     } catch {
-      // Tab-level loaders surface connectivity errors; keep current state.
+      // Tab-level loaders surface connectivity errors; keep current cached state.
     }
-  }, []);
+  }, [updateActiveShift]);
 
   const handleSynced = useCallback(() => {
     setRefreshToken((n) => n + 1);
@@ -83,8 +100,22 @@ export function App() {
       setActiveShift(null);
       return;
     }
+    const cached = loadCachedActiveShift(user.id);
+    if (cached) {
+      setActiveShift((prev) => prev ?? cached);
+    }
     void refreshActiveShift();
   }, [user, refreshToken, refreshActiveShift]);
+
+  useEffect(() => {
+    return registerServiceWorker((applyUpdate) => {
+      showToast({
+        message: 'New version of GigDocket ready.',
+        actionLabel: 'Reload',
+        onAction: applyUpdate,
+      });
+    });
+  }, [showToast]);
 
   useEffect(() => {
     const onVisibilityChange = () => {
@@ -122,6 +153,8 @@ export function App() {
     if (user) {
       clearUserDrafts(user.id);
       clearCachedPreferences(user.id);
+      clearCachedActiveShift(user.id);
+      clearCachedPeriodViews(user.id);
       await clearQueueState(user.id);
     }
     clearOfflineUserHint();
@@ -311,7 +344,7 @@ export function App() {
             refreshToken={refreshToken}
             activeShift={effectiveActiveShift}
             offlineQueue={offlineQueue}
-            onActiveShiftChange={setActiveShift}
+            onActiveShiftChange={updateActiveShift}
             onChanged={handleDataChanged}
             onQueuedOffline={handleQueuedOffline}
             onOpenDiagnostics={() => setDiagOpen(true)}

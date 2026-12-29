@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { isOdometerRequiredCategory } from './categories.js';
 import type {
   AppConfig,
   EndShiftInput,
   NewExpenseInput,
   NewShiftInput,
   StartShiftInput,
+  UpdateActiveShiftInput,
   UpdatePreferencesInput,
 } from './types.js';
 
@@ -128,19 +130,30 @@ export const newShiftSchema: z.ZodType<NewShiftInput> = z
     }
   });
 
-/** Validates the payload for starting a live shift. */
+/** Validates the payload for starting a live shift (start odometer optional until at car). */
 export const startShiftSchema: z.ZodType<StartShiftInput> = z.object({
   startOdometer: z
     .number()
     .finite('Start odometer must be finite')
     .min(0, 'Start odometer cannot be negative')
-    .max(9_999_999, 'Start odometer is out of range'),
+    .max(9_999_999, 'Start odometer is out of range')
+    .nullable()
+    .optional(),
   startedAt: isoTimestampSchema.optional(),
   notes: z
     .string()
     .trim()
     .max(500, 'Notes must be at most 500 characters')
     .optional(),
+});
+
+/** Validates setting or updating the start odometer on an active live shift. */
+export const updateActiveShiftSchema: z.ZodType<UpdateActiveShiftInput> = z.object({
+  startOdometer: z
+    .number()
+    .finite('Start odometer must be finite')
+    .min(0, 'Start odometer cannot be negative')
+    .max(9_999_999, 'Start odometer is out of range'),
 });
 
 /** Validates the payload for ending an active shift. */
@@ -173,6 +186,12 @@ export const endShiftSchema: z.ZodType<EndShiftInput> = z.object({
     .optional(),
   endedAt: isoTimestampSchema.optional(),
   shiftDate: isoDateSchema.optional(),
+  startOdometer: z
+    .number()
+    .finite('Start odometer must be finite')
+    .min(0, 'Start odometer cannot be negative')
+    .max(9_999_999, 'Start odometer is out of range')
+    .optional(),
 });
 
 /** Validates a new expense payload with positive integer-cent amount and category-specific vehicle/fuel rules. */
@@ -218,13 +237,13 @@ export const newExpenseSchema: z.ZodType<NewExpenseInput> = z
   })
   .superRefine((data, ctx) => {
     if (
-      data.category !== 'non_car' &&
+      isOdometerRequiredCategory(data.category) &&
       (data.odometer === undefined || data.odometer === null)
     ) {
       ctx.addIssue({
         code: 'custom',
         path: ['odometer'],
-        message: 'Odometer reading is required for vehicle expenses',
+        message: 'Odometer reading is required for fuel and maintenance expenses',
       });
     }
 

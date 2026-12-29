@@ -24,6 +24,11 @@ import {
   mergePreferences,
   saveCachedPreferences,
 } from '../utils/goalPreferences.js';
+import {
+  loadCachedPeriodView,
+  saveCachedPeriodView,
+} from '../utils/offlineCache.js';
+import { isNetworkError } from '../utils/offlineQueue.js';
 import { EarningsGoalBar } from './EarningsGoalBar.js';
 import { FuelEfficiencyCard } from './FuelEfficiencyCard.js';
 import { EmptyRoadIllustration } from './Icons.js';
@@ -70,6 +75,7 @@ export function TodayTab({
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showingCached, setShowingCached] = useState(false);
   const requestSeqRef = useRef(0);
 
   const [irsEnabled, setIrsEnabled] = useState(() => readStorageBoolean(IRS_ENABLED_KEY));
@@ -114,15 +120,35 @@ export function TodayTab({
       setSummary(sumRes.summary);
       setShifts(shiftRes.shifts);
       setExpenses(expRes.expenses);
+      setShowingCached(false);
+      saveCachedPeriodView(userId, period, {
+        summary: sumRes.summary,
+        shifts: shiftRes.shifts,
+        expenses: expRes.expenses,
+      });
     } catch (err) {
       if (seq !== requestSeqRef.current) return;
+      if (
+        isNetworkError(err) ||
+        (typeof navigator !== 'undefined' && navigator.onLine === false)
+      ) {
+        const cached = loadCachedPeriodView(userId, period);
+        if (cached) {
+          setSummary(cached.summary);
+          setShifts([...cached.shifts]);
+          setExpenses([...cached.expenses]);
+          setShowingCached(true);
+          return;
+        }
+      }
+      setShowingCached(false);
       setError(err instanceof ApiError ? err.message : 'Unable to load summary.');
     } finally {
       if (seq === requestSeqRef.current) {
         setLoading(false);
       }
     }
-  }, [period]);
+  }, [userId, period]);
 
   useEffect(() => {
     void loadData();
@@ -182,7 +208,49 @@ export function TodayTab({
         />
       )}
 
-      {!loading && !error && summary && (
+      {showingCached && !loading && !error && (
+        <div className="warning-banner" role="status">
+          Showing last cached summary while offline.
+        </div>
+      )}
+
+      {!loading && !error && summary && summary.shiftCount === 0 && summary.expenseCount === 0 && (
+        <>
+          <section className="surface state-box">
+            <EmptyRoadIllustration />
+            <div style={{ fontWeight: 600 }}>No activity yet</div>
+            <p className="muted" style={{ margin: 0 }}>
+              Log your first shift with start and end odometer readings to see
+              real net earnings and $/mi.
+            </p>
+            <button
+              type="button"
+              className={activeShift ? 'btn-secondary' : 'btn-primary'}
+              onClick={onGoToShifts}
+            >
+              Log First Shift
+            </button>
+          </section>
+
+          <EarningsGoalBar period={period} summary={summary} preferences={preferences} />
+          <MonthlyTrendsCard refreshToken={refreshToken} onOpenDiagnostics={onOpenDiagnostics} />
+
+          <TodaySecondaryTools
+            totalMiles={summary.totalMiles}
+            refreshToken={refreshToken}
+            hasPrimaryActionAbove={Boolean(activeShift)}
+            irsEnabled={irsEnabled}
+            irsRateCents={irsRateCents}
+            preferences={preferences}
+            onToggleIrs={handleToggleIrs}
+            onChangeIrsRate={handleChangeIrsRate}
+            onUpdatePreferences={handleUpdatePreferences}
+            onShowToast={onShowToast}
+          />
+        </>
+      )}
+
+      {!loading && !error && summary && (summary.shiftCount > 0 || summary.expenseCount > 0) && (
         <>
           <div className="hero-grid">
             <HeroMetric label="Net" value={formatCents(summary.netCents)} tone={netClass} />
@@ -228,25 +296,7 @@ export function TodayTab({
             onShowToast={onShowToast}
           />
 
-          {summary.shiftCount === 0 && summary.expenseCount === 0 ? (
-            <section className="surface state-box">
-              <EmptyRoadIllustration />
-              <div style={{ fontWeight: 600 }}>No activity yet</div>
-              <p className="muted" style={{ margin: 0 }}>
-                Log your first shift with start and end odometer readings to see
-                real net earnings and $/mi.
-              </p>
-              <button
-                type="button"
-                className={activeShift ? 'btn-secondary' : 'btn-primary'}
-                onClick={onGoToShifts}
-              >
-                Log First Shift
-              </button>
-            </section>
-          ) : (
-            <RecentActivity shifts={shifts} expenses={expenses} />
-          )}
+          <RecentActivity shifts={shifts} expenses={expenses} />
         </>
       )}
     </>

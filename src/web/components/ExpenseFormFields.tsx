@@ -1,3 +1,4 @@
+import { isOdometerRequiredCategory } from '../../core/categories.js';
 import type { ExpenseCategory, NewExpensePayload } from '../api/types.js';
 import {
   EXPENSE_CATEGORY_LABELS,
@@ -59,11 +60,19 @@ export function validateExpenseFormInput(input: {
 
   let parsedOdometer: number | undefined;
   if (input.category !== 'non_car') {
-    const odo = parseDecimalInput(input.odometer);
-    if (odo === null || odo < 0 || odo > 9_999_999) {
-      return { ok: false, error: 'Enter a valid odometer reading.' };
+    const odoRequired = isOdometerRequiredCategory(input.category);
+    if (odoRequired || input.odometer.trim() !== '') {
+      const odo = parseDecimalInput(input.odometer);
+      if (odo === null || odo < 0 || odo > 9_999_999) {
+        return {
+          ok: false,
+          error: odoRequired
+            ? 'Enter a valid odometer reading.'
+            : 'Enter a valid odometer reading or leave it blank.',
+        };
+      }
+      parsedOdometer = odo;
     }
-    parsedOdometer = odo;
   }
 
   let parsedFuelGallons: number | undefined;
@@ -209,22 +218,26 @@ export function ExpenseFormFields({
         </div>
       </div>
 
-      {!isNonCar && (
-        <>
-          <div className={isFuel ? 'form-row-2' : undefined}>
-            <div className="field">
-              <label htmlFor={`${idPrefix}-odometer`}>Odometer</label>
-              <input
-                id={`${idPrefix}-odometer`}
-                type="text"
-                inputMode="decimal"
-                autoComplete="off"
-                required
-                placeholder="Enter current odometer"
-                value={odometer}
-                onChange={(e) => onOdometerChange(e.target.value)}
-              />
-            </div>
+      {!isNonCar && (() => {
+        const odometerRequired = isOdometerRequiredCategory(category);
+        return (
+          <>
+            <div className={isFuel ? 'form-row-2' : undefined}>
+              <div className="field">
+                <label htmlFor={`${idPrefix}-odometer`}>
+                  {odometerRequired ? 'Odometer' : 'Odometer (Optional)'}
+                </label>
+                <input
+                  id={`${idPrefix}-odometer`}
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  required={odometerRequired}
+                  placeholder={odometerRequired ? 'Enter current odometer' : 'Optional odometer'}
+                  value={odometer}
+                  onChange={(e) => onOdometerChange(e.target.value)}
+                />
+              </div>
 
             {isFuel && (
               <div className="field">
@@ -268,14 +281,15 @@ export function ExpenseFormFields({
             </div>
           )}
 
-          {pricePerGallon && (
-            <div className="distance-hint tabular" aria-live="polite">
-              <span>Price per Gallon</span>
-              <span>{pricePerGallon}</span>
-            </div>
-          )}
-        </>
-      )}
+              {pricePerGallon && (
+                <div className="distance-hint tabular" aria-live="polite">
+                  <span>Price per Gallon</span>
+                  <span>{pricePerGallon}</span>
+                </div>
+              )}
+          </>
+        );
+      })()}
 
       <div className="field">
         <label htmlFor={`${idPrefix}-date`}>Date</label>

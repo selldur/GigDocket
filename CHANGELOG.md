@@ -5,6 +5,16 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-29
+
+### Added
+- **Deferred Start Odometer on Live Shifts:** Start the shift timer immediately before walking to the car (`Start Odometer (Optional)`), see an **`Add Odo`** prompt on the `LiveShiftPill`, and add the reading inline via `PATCH /api/shifts/active` (or at shift end, including full offline queue support). SQLite migrates safely to schema `v7` (nullable `active_shifts.start_odometer`).
+- **Optional Odometer on Overhead Expenses:** `phone`, `insurance`, `supplies`, `parking_tolls`, and `other` no longer force an odometer reading; `fuel` and `maintenance` still require one.
+- **Cold-Offline Cache & Offline Discard:** User-scoped `localStorage` caching for `activeShift` and `Today` period views keeps dead-zone launches usable, and discarding a server-backed active shift works offline (`cancel_shift` idempotent replay).
+- **Non-Blocking Offline Sync:** `runFifoSync()` skips non-401 `4xx` conflicts (recording `lastError`) while syncing remaining independent queued items (and still pausing auto-sync to prevent retry loops).
+- **Above-the-Fold Onboarding:** Zero-activity `TodayTab` now elevates `EmptyRoadIllustration` + **Log First Shift** right beneath the period selector.
+- **iOS Service Worker Lifecycle:** Explicit `SKIP_WAITING` update prompt toast, first-install reload guard, precached PNG icons, and automatic stale `/assets/*` pruning.
+
 ## [0.1.0] - 2026-12-28
 
 ### Added

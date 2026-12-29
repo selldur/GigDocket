@@ -269,11 +269,25 @@ describe('End-to-end API flow & safe static serving', () => {
         method: 'POST',
         headers: authHeaders,
         body: JSON.stringify({
-          startOdometer: 1000,
           startedAt: '2026-12-28T10:00:00.000Z',
         }),
       });
       expect(start.status).toBe(201);
+      const startBody = (await start.json()) as {
+        activeShift: { startOdometer: number | null };
+      };
+      expect(startBody.activeShift.startOdometer).toBeNull();
+
+      const setStartOdo = await app.request('/api/shifts/active', {
+        method: 'PATCH',
+        headers: authHeaders,
+        body: JSON.stringify({ startOdometer: 1000 }),
+      });
+      expect(setStartOdo.status).toBe(200);
+      const patchBody = (await setStartOdo.json()) as {
+        activeShift: { startOdometer: number | null };
+      };
+      expect(patchBody.activeShift.startOdometer).toBe(1000);
 
       const end = await app.request('/api/shifts/active/end', {
         method: 'POST',

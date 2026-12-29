@@ -106,12 +106,22 @@ export function LiveShiftCard({
 
   const parsedStart = startOdo.trim() === '' ? null : Number(startOdo);
   const parsedEnd = endOdo.trim() === '' ? null : Number(endOdo);
-  const liveDelta = activeShift && parsedEnd !== null && Number.isFinite(parsedEnd) ? parsedEnd - activeShift.startOdometer : null;
+  const effectiveStartOdo = activeShift
+    ? activeShift.startOdometer ??
+      (parsedStart !== null && Number.isFinite(parsedStart) && parsedStart >= 0
+        ? parsedStart
+        : null)
+    : null;
+  const liveDelta =
+    effectiveStartOdo !== null && parsedEnd !== null && Number.isFinite(parsedEnd)
+      ? parsedEnd - effectiveStartOdo
+      : null;
 
   function resetEndState(shiftId: string) {
     clearDraft(userId, `shift_end:${shiftId}`);
     setDraft(null);
     setHasUserEdited(false);
+    setStartOdo('');
     setEndOdo('');
     setGross('');
     setTips('');
@@ -131,7 +141,7 @@ export function LiveShiftCard({
     setHasUserEdited(true);
   }
 
-  async function queueStartOffline(payload: { startOdometer: number; startedAt: string; notes?: string }) {
+  async function queueStartOffline(payload: { startOdometer?: number; startedAt: string; notes?: string }) {
     await defaultOfflineQueueStorage.put({
       id: generateOfflineId(OFFLINE_SHIFT_ID_PREFIX), userId, createdAt: Date.now(), kind: 'start_shift', payload, lastError: null,
     });
@@ -143,12 +153,20 @@ export function LiveShiftCard({
   async function handleStart(e: FormEvent) {
     e.preventDefault();
     setFormError(null);
-    if (parsedStart === null || !Number.isFinite(parsedStart) || parsedStart < 0) {
-      setFormError('Enter a valid start odometer reading.');
-      return;
+    let validatedStart: number | undefined;
+    if (startOdo.trim() !== '') {
+      if (parsedStart === null || !Number.isFinite(parsedStart) || parsedStart < 0 || parsedStart > 9_999_999) {
+        setFormError('Enter a valid start odometer reading or leave it blank.');
+        return;
+      }
+      validatedStart = parsedStart;
     }
     setSaving(true);
-    const payload = { startOdometer: parsedStart, startedAt: new Date().toISOString(), notes: notes.trim() || undefined };
+    const payload = {
+      ...(validatedStart !== undefined ? { startOdometer: validatedStart } : {}),
+      startedAt: new Date().toISOString(),
+      notes: notes.trim() || undefined,
+    };
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         await queueStartOffline(payload);
@@ -158,7 +176,7 @@ export function LiveShiftCard({
       setStartOdo('');
       setNotes('');
       onActiveShiftChange(res.activeShift);
-      onChanged('Shift started.');
+      onChanged(validatedStart !== undefined ? 'Shift started.' : 'Shift timer started — add start odometer at your car.');
     } catch (err) {
       if (isNetworkError(err)) {
         await queueStartOffline(payload);
@@ -170,12 +188,65 @@ export function LiveShiftCard({
     }
   }
 
+  async function handleSaveStartOdo() {
+    if (!activeShift) return;
+    setFormError(null);
+    if (parsedStart === null || !Number.isFinite(parsedStart) || parsedStart < 0 || parsedStart > 9_999_999) {
+      setFormError('Enter a valid start odometer reading.');
+      return;
+    }
+    setSaving(true);
+    const queueUpdateOffline = async () => {
+      await defaultOfflineQueueStorage.put({
+        id: generateOfflineId('offline-start-odo-'), userId, createdAt: Date.now(), kind: 'update_active_shift',
+        activeShiftId: activeShift.id, payload: { startOdometer: parsedStart }, lastError: null,
+      });
+      setStartOdo('');
+      await onQueuedOffline('Start odometer queued offline.');
+    };
+
+    try {
+      if (isLocalOfflineShiftId(activeShift.id)) {
+        const localStart = offlineQueue.find(
+          (item): item is OfflineStartShiftItem => item.id === activeShift.id && item.kind === 'start_shift',
+        );
+        if (localStart) {
+          await defaultOfflineQueueStorage.put({
+            ...localStart,
+            payload: { ...localStart.payload, startOdometer: parsedStart },
+            lastError: null,
+          });
+          setStartOdo('');
+          await onQueuedOffline('Start odometer saved offline.');
+          return;
+        }
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await queueUpdateOffline();
+        return;
+      }
+      const res = await api.updateActiveShift({ startOdometer: parsedStart });
+      setStartOdo('');
+      onActiveShiftChange(res.activeShift);
+      onChanged('Start odometer saved.');
+    } catch (err) {
+      if (isNetworkError(err)) {
+        await queueUpdateOffline();
+        return;
+      }
+      setFormError(err instanceof ApiError ? err.message : 'Could not save start odometer.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   async function handleEnd(e: FormEvent) {
     e.preventDefault();
     if (!activeShift) return;
     setFormError(null);
+    if (effectiveStartOdo === null) return setFormError('Enter your start odometer reading before ending this shift.');
     if (parsedEnd === null || !Number.isFinite(parsedEnd)) return setFormError('Enter your end odometer reading.');
-    if (parsedEnd <= activeShift.startOdometer) return setFormError('End odometer must be greater than start odometer.');
+    if (parsedEnd <= effectiveStartOdo) return setFormError('End odometer must be greater than start odometer.');
     const grossCents = parseDollarsToCents(gross);
     if (grossCents === null) return setFormError('Enter a valid gross pay amount (e.g. 85.00).');
     const tipsCents = tips.trim() === '' ? 0 : parseDollarsToCents(tips);
@@ -183,6 +254,7 @@ export function LiveShiftCard({
 
     setSaving(true);
     const payload = {
+      ...(activeShift.startOdometer === null ? { startOdometer: effectiveStartOdo } : {}),
       endOdometer: parsedEnd, platform: platform.trim(), grossCents, tipsCents,
       notes: notes.trim() || undefined, endedAt: new Date().toISOString(), shiftDate: localDateFromIsoTimestamp(activeShift.startedAt) ?? todayIsoDate(),
     };
@@ -241,6 +313,18 @@ export function LiveShiftCard({
     }
     setSaving(true);
     setFormError(null);
+    const queueCancelOffline = async () => {
+      await defaultOfflineQueueStorage.put({
+        id: generateOfflineId('offline-cancel-'),
+        userId,
+        createdAt: Date.now(),
+        kind: 'cancel_shift',
+        activeShiftId: activeShift.id,
+        lastError: null,
+      });
+      resetEndState(activeShift.id);
+      await onQueuedOffline('Shift discard queued offline — will sync when online.');
+    };
     try {
       if (isLocalOfflineShiftId(activeShift.id)) {
         await defaultOfflineQueueStorage.remove(activeShift.id);
@@ -248,11 +332,19 @@ export function LiveShiftCard({
         await onQueuedOffline('Offline shift discarded.');
         return;
       }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await queueCancelOffline();
+        return;
+      }
       await api.cancelActiveShift();
       resetEndState(activeShift.id);
       onActiveShiftChange(null);
       onChanged('Active shift discarded.');
     } catch (err) {
+      if (isNetworkError(err)) {
+        await queueCancelOffline();
+        return;
+      }
       setFormError(err instanceof ApiError ? err.message : 'Could not discard shift.');
     } finally {
       setSaving(false);
@@ -266,8 +358,8 @@ export function LiveShiftCard({
         <form className="form-stack" onSubmit={handleStart}>
           {formError && <div className="error-banner" role="alert">{formError}</div>}
           <div className="field">
-            <label htmlFor="live-start-odo">Start Odometer</label>
-            <input id="live-start-odo" type="text" inputMode="decimal" autoComplete="off" required placeholder="e.g. 42100.5" value={startOdo} onChange={(e) => setStartOdo(e.target.value)} />
+            <label htmlFor="live-start-odo">Start Odometer (Optional)</label>
+            <input id="live-start-odo" type="text" inputMode="decimal" autoComplete="off" placeholder="Enter now or when at car" value={startOdo} onChange={(e) => setStartOdo(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="live-start-notes">Notes (Optional)</label>
@@ -288,7 +380,10 @@ export function LiveShiftCard({
             <span className="live-shift-title">Live Shift</span>
             <span className="live-shift-elapsed tabular">{formatElapsed(activeShift.startedAt, nowMs)}</span>
           </div>
-          <div className="row-sub tabular">Started at {formatLocalTime(activeShift.startedAt)} · Start Odo {activeShift.startOdometer}</div>
+          <div className="row-sub tabular">
+            Started at {formatLocalTime(activeShift.startedAt)} ·{' '}
+            {activeShift.startOdometer !== null ? `Start Odo ${activeShift.startOdometer}` : 'Start Odo pending'}
+          </div>
         </div>
       </div>
       <form className="form-stack" style={{ marginTop: 12 }} onSubmit={handleEnd}>
@@ -299,6 +394,17 @@ export function LiveShiftCard({
             onResume={handleResumeDraft}
             onDiscard={() => { if (draftScope) clearDraft(userId, draftScope); setDraft(null); }}
           />
+        )}
+        {activeShift.startOdometer === null && (
+          <div className="form-stack">
+            <div className="field">
+              <label htmlFor="live-deferred-start-odo">Start Odometer (Add at Car)</label>
+              <input id="live-deferred-start-odo" type="text" inputMode="decimal" autoComplete="off" placeholder="e.g. 42100.5" value={startOdo} onChange={(e) => setStartOdo(e.target.value)} />
+            </div>
+            <button className="btn-secondary btn-block" type="button" disabled={saving} onClick={() => void handleSaveStartOdo()}>
+              Save Start Odometer
+            </button>
+          </div>
         )}
         <div className="field">
           <label htmlFor="live-end-odo">End Odometer</label>

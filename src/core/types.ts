@@ -146,7 +146,7 @@ export interface NewShiftInput {
 export interface ActiveShift {
   readonly id: string;
   readonly userId: string;
-  readonly startOdometer: number;
+  readonly startOdometer: number | null;
   readonly startedAt: string;
   readonly notes: string;
   readonly createdAt: string;
@@ -155,9 +155,14 @@ export interface ActiveShift {
 
 /** Validated input for starting a live shift. */
 export interface StartShiftInput {
-  readonly startOdometer: number;
+  readonly startOdometer?: number | null;
   readonly startedAt?: string;
   readonly notes?: string;
+}
+
+/** Validated input for setting or updating an active shift's start odometer. */
+export interface UpdateActiveShiftInput {
+  readonly startOdometer: number;
 }
 
 /** Validated input for ending an active shift and finalizing it into shifts. */
@@ -169,6 +174,7 @@ export interface EndShiftInput {
   readonly notes?: string;
   readonly endedAt?: string;
   readonly shiftDate?: string;
+  readonly startOdometer?: number;
 }
 
 /** Supported MIME types for uploaded expense receipt images. */
