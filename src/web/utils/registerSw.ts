@@ -17,7 +17,6 @@ export function registerServiceWorker(
   }
 
   let disposed = false;
-  let activeRegistration: ServiceWorkerRegistration | null = null;
   let refreshing = false;
 
   const handleControllerChange = () => {
@@ -37,7 +36,6 @@ export function registerServiceWorker(
         scope: '/',
       });
       if (disposed) return;
-      activeRegistration = registration;
 
       const notify = (worker: ServiceWorker | null) => {
         if (!worker || !onUpdateReady) return;
@@ -84,6 +82,5 @@ export function registerServiceWorker(
       'controllerchange',
       handleControllerChange,
     );
-    void activeRegistration;
   };
 }
