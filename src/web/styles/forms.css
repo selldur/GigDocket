@@ -70,8 +70,8 @@
 
 .chip.active,
 .chip[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: var(--text-on-accent);
 }
 
@@ -94,11 +94,21 @@
 
 .btn-primary:active, .btn-secondary:active, .btn-ghost:active, .btn-danger:active { transform: scale(0.985); }
 .btn-primary:disabled, .btn-secondary:disabled, .btn-ghost:disabled, .btn-danger:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--accent); color: var(--text-on-accent); }
+.btn-primary { background: var(--accent-fill); color: var(--text-on-accent); }
 .btn-secondary { background: var(--surface-2); color: var(--text); border: var(--hairline-width) solid var(--hairline); }
-.btn-ghost { background: transparent; color: var(--accent); min-height: 36px; padding: 6px 10px; }
-.btn-ghost.danger { color: var(--danger); }
-.btn-danger { background: var(--danger-soft); color: var(--danger); }
+.btn-ghost { background: transparent; color: var(--accent-text); min-height: 36px; padding: 6px 10px; }
+.btn-ghost.danger { color: var(--danger-text); }
+.btn-danger { background: var(--danger-soft); color: var(--danger-text); }
+
+.btn-primary:focus-visible,
+.btn-secondary:focus-visible,
+.btn-ghost:focus-visible,
+.btn-danger:focus-visible,
+.segmented button:focus-visible,
+.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .btn-block { width: 100%; }
 .inline-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -170,11 +180,11 @@
   gap: 8px;
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .distance-hint.error {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .irs-rate-input { width: 84px; min-height: 36px; padding: 6px 8px; border-radius: 8px; border: var(--hairline-width) solid var(--hairline); background: var(--surface-2); text-align: right; font-variant-numeric: tabular-nums; }
@@ -258,7 +268,7 @@
   border: var(--hairline-width) solid var(--hairline);
   background: var(--surface-2);
   color: var(--text);
-  font-size: 15px;
+  font-size: 16px;
   font-weight: 500;
   outline: none;
 }
@@ -293,7 +303,7 @@
 .history-filter-toggle.active {
   background: var(--accent-soft);
   border-color: var(--accent);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .history-filter-toggle:focus-visible {
@@ -336,8 +346,8 @@
 
 .history-preset-btn.active,
 .history-preset-btn[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: var(--text-on-accent);
 }
 
@@ -385,11 +395,11 @@
 }
 
 .history-totals-value.positive {
-  color: var(--positive);
+  color: var(--positive-text);
 }
 
 .history-totals-value.negative {
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .history-totals-note {

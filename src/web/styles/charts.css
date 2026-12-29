@@ -179,12 +179,12 @@
 
 .fuel-delta.positive {
   background: var(--positive-soft);
-  color: var(--positive);
+  color: var(--positive-text);
 }
 
 .fuel-delta.negative {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .fuel-footnote {
@@ -260,7 +260,7 @@
   margin: 6px 0 0;
   font-size: 13px;
   font-weight: 600;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .export-header {

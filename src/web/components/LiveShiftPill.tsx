@@ -27,8 +27,7 @@ export function LiveShiftPill({ activeShift, onEndShift }: LiveShiftPillProps) {
   return (
     <div
       className="live-shift-pill"
-      role="status"
-      aria-live="polite"
+      role="region"
       aria-label={`Live shift active for ${elapsed}, start odometer ${activeShift.startOdometer}`}
     >
       <div className="live-shift-pill-info">

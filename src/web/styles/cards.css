@@ -80,6 +80,12 @@
   text-align: left;
 }
 
+.list-row:focus-visible,
+.collapsible-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .list-row:last-child { border-bottom: none; }
 .row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .row-title { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -92,7 +98,7 @@
   padding: 2px 7px;
   border-radius: var(--radius-pill);
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
   font-size: 11px;
   font-weight: 700;
 }
@@ -241,7 +247,7 @@
 }
 
 .goal-bar-status.reached {
-  color: var(--positive);
+  color: var(--positive-text);
   font-weight: 600;
 }
 
@@ -258,7 +264,7 @@
   padding: 10px 12px;
   border-radius: var(--radius-control);
   background: var(--warning-soft);
-  color: var(--warning);
+  color: var(--warning-text);
   font-size: 13px;
   font-weight: 600;
 }

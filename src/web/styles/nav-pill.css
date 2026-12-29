@@ -44,7 +44,13 @@
 .tab-btn[aria-current='page'],
 .tab-btn.active {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
+}
+
+.tab-btn:focus-visible,
+.live-shift-end-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .live-shift-banner,
@@ -115,7 +121,7 @@
   padding: 6px 14px;
   border: none;
   border-radius: var(--radius-pill);
-  background: var(--accent);
+  background: var(--accent-fill);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -139,7 +145,7 @@
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--positive);
+  color: var(--positive-text);
 }
 
 @keyframes live-shift-pulse {

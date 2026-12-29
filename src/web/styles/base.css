@@ -120,8 +120,8 @@ button { cursor: pointer; }
 }
 
 .muted { color: var(--text-muted); }
-.positive { color: var(--positive); }
-.negative { color: var(--danger); }
+.positive { color: var(--positive-text); }
+.negative { color: var(--danger-text); }
 
 .sync-bar {
   display: flex;
@@ -133,7 +133,7 @@ button { cursor: pointer; }
   font-size: 13px;
   font-weight: 500;
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .sync-bar-main {
@@ -215,7 +215,7 @@ button { cursor: pointer; }
 .sync-item-error {
   font-size: 12px;
   font-weight: 600;
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .sync-item-actions {
@@ -244,12 +244,12 @@ button { cursor: pointer; }
 
 .error-banner {
   background: var(--danger-soft);
-  color: var(--danger);
+  color: var(--danger-text);
 }
 
 .warning-banner {
   background: var(--warning-soft);
-  color: var(--warning);
+  color: var(--warning-text);
 }
 
 .confirm-strip {
@@ -279,9 +279,15 @@ button { cursor: pointer; }
 .toast-action {
   border: none;
   background: transparent;
-  color: var(--accent);
+  color: var(--toast-action);
   font-weight: 700;
   padding: 2px 4px;
+}
+
+.toast-action:focus-visible {
+  outline: 2px solid var(--toast-action);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -51,7 +51,32 @@ Download tagged releases from [GitHub Releases](https://github.com/selldur/GigDo
 
 1. Copy `.env.example` to `.env`, set `APP_ORIGIN` to your public HTTPS URL, and generate a one-time `INVITE_BOOTSTRAP_TOKEN` (`openssl rand -hex 32`).
 2. Start the container with `podman compose up -d --build` (or `docker compose up -d --build`) and verify `http://127.0.0.1:3000/healthz`.
-3. Create your initial admin account, clear `INVITE_BOOTSTRAP_TOKEN`, and on iOS Safari tap Share → **Add to Home Screen**.
+3. Open your URL — GigDocket automatically shows the **Initial Admin Setup** screen when zero users exist (12+ character password). Create your admin account, clear `INVITE_BOOTSTRAP_TOKEN` in `.env`, and restart the container (`podman compose up -d`).
+4. To add drivers, open **Account → Driver Invites** to generate single-use 7-day invite links. On iOS Safari, tap **Share → Add to Home Screen** over HTTPS.
+
+### HTTPS Reverse Proxy & Local Testing
+`compose.yaml` binds strictly to `127.0.0.1:3000`, and `.env.example` defaults `COOKIE_SECURE=true`. Put it behind an HTTPS proxy (e.g. **Caddy**, **Nginx**, or `tailscale serve 3000`) and set `TRUST_PROXY=true` in `.env` so rate limiting tracks real client IPs:
+
+```caddyfile
+gigdocket.example.com {
+  reverse_proxy 127.0.0.1:3000
+}
+```
+
+> [!NOTE]
+> For quick local HTTP testing without a proxy, set `APP_ORIGIN=http://localhost:3000` and `COOKIE_SECURE=false` in `.env`.
+
+### Backup & Restore
+The `gigdocket_data` volume stores **both** `gigdocket.db` (SQLite WAL mode) **and** uploaded receipt photos under `/data/receipts/`. The in-app **Tax Packet (.zip)** is for bookkeeping only — to take a full instance backup, briefly stop the container so WAL transactions flush cleanly:
+
+```bash
+podman compose down
+podman run --rm -v gigdocket_gigdocket_data:/data -v "$PWD":/backup alpine \
+  tar -czf /backup/gigdocket-backup-$(date +%F).tar.gz -C /data .
+podman compose up -d
+```
+
+*(Replace `podman` with `docker` if using Docker.)*
 
 ---
 
@@ -69,7 +94,7 @@ Download tagged releases from [GitHub Releases](https://github.com/selldur/GigDo
 Hit a bug? Export a **read-only, privacy-scrubbed diagnostics report** (never collects personal content, and automatically redacts hostnames, usernames, home paths, IPs/MACs, emails, hardware serials, and tokens/secrets):
 - **In-App (`Ctrl+Shift+L`):** Open the **Diagnostics** bottom sheet → tap **Copy Report**
 - **HTTP Endpoint:** Authenticated read-only `GET /diag`
-- **CLI / Container:** `pnpm diag` (dev) or `pnpm diag:prod` (`node dist/server/server/index.js --diagnostics`)
+- **CLI / Container:** `pnpm diag` (dev), `pnpm diag:prod` (`node dist/server/server/index.js --diagnostics`), or inside Docker/Podman: `podman compose exec gigdocket node dist/server/server/index.js --diagnostics`
 
 Paste or attach the scrubbed report when opening a [GitHub Issue](https://github.com/selldur/GigDocket/issues).
 
