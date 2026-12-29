@@ -36,6 +36,11 @@ export type {
   UserPreferences,
   WeekStartDay,
 } from '../../core/types.js';
+export type {
+  NewVehicleInput,
+  UpdateVehicleInput,
+  Vehicle,
+} from '../../core/vehicleTypes.js';
 
 /** Response returned by GET /api/auth/status. */
 export interface AuthStatus {

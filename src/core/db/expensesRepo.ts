@@ -8,6 +8,7 @@ import {
   mapExpenseRow,
   type ListFilterOptions,
 } from './rowMappers.js';
+import { assertOwnedVehicleId } from './vehiclesRepo.js';
 
 /** Validates and inserts an expense owned by `userId`. */
 export function createExpense(
@@ -28,12 +29,13 @@ export function createExpense(
     parsed.category === 'fuel' ? parsed.isFullTank !== false : null;
   const isFullTankDb = isFullTank === null ? null : isFullTank ? 1 : 0;
   const notes = parsed.notes ?? '';
+  const vehicleId = assertOwnedVehicleId(db, userId, parsed.vehicleId);
 
   db.prepare(
     `INSERT INTO expenses (
       id, user_id, expense_date, category, amount_cents, store, location,
-      odometer, fuel_gallons, is_full_tank, notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      odometer, fuel_gallons, is_full_tank, vehicle_id, notes, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   ).run(
     id,
     userId,
@@ -45,6 +47,7 @@ export function createExpense(
     odometer,
     fuelGallons,
     isFullTankDb,
+    vehicleId,
     notes,
     now,
     now,
@@ -61,6 +64,7 @@ export function createExpense(
     odometer,
     fuelGallons,
     isFullTank,
+    vehicleId,
     notes,
     receipt: null,
     createdAt: now,
@@ -83,7 +87,7 @@ export function listExpenses(
 
   const sql = `
     SELECT e.id, e.user_id, e.expense_date, e.category, e.amount_cents,
-           e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.notes,
+           e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.vehicle_id, e.notes,
            e.created_at, e.updated_at,
            r.id AS receipt_id, r.mime_type AS receipt_mime_type,
            r.size_bytes AS receipt_size_bytes, r.created_at AS receipt_created_at
@@ -105,7 +109,7 @@ export function getExpenseById(
   const row = db
     .prepare(
       `SELECT e.id, e.user_id, e.expense_date, e.category, e.amount_cents,
-              e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.notes,
+              e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.vehicle_id, e.notes,
               e.created_at, e.updated_at,
               r.id AS receipt_id, r.mime_type AS receipt_mime_type,
               r.size_bytes AS receipt_size_bytes, r.created_at AS receipt_created_at
@@ -136,12 +140,13 @@ export function updateExpense(
     parsed.category === 'fuel' ? parsed.isFullTank !== false : null;
   const isFullTankDb = isFullTank === null ? null : isFullTank ? 1 : 0;
   const notes = parsed.notes ?? '';
+  const vehicleId = assertOwnedVehicleId(db, userId, parsed.vehicleId);
 
   const result = db
     .prepare(
       `UPDATE expenses
        SET expense_date = ?, category = ?, amount_cents = ?, store = ?, location = ?,
-           odometer = ?, fuel_gallons = ?, is_full_tank = ?, notes = ?, updated_at = ?
+           odometer = ?, fuel_gallons = ?, is_full_tank = ?, vehicle_id = ?, notes = ?, updated_at = ?
        WHERE id = ? AND user_id = ?`,
     )
     .run(
@@ -153,6 +158,7 @@ export function updateExpense(
       odometer,
       fuelGallons,
       isFullTankDb,
+      vehicleId,
       notes,
       now,
       expenseId,

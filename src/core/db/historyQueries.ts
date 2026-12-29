@@ -74,6 +74,12 @@ export function listShiftsPage(
     whereParams.push(trimmedPlatform, trimmedPlatform);
   }
 
+  const trimmedVehicleId = options.vehicleId?.trim();
+  if (trimmedVehicleId) {
+    clauses.push('vehicle_id = ?');
+    whereParams.push(trimmedVehicleId);
+  }
+
   const trimmedQuery = options.query?.trim();
   if (trimmedQuery) {
     const pattern = `%${escapeLikePattern(trimmedQuery.toLowerCase())}%`;
@@ -113,7 +119,7 @@ export function listShiftsPage(
   const rows = db
     .prepare(
       `SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
-              gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+              gross_cents, tips_cents, stops_count, vehicle_id, notes, started_at, ended_at, duration_minutes,
               created_at, updated_at
        FROM shifts
        WHERE ${whereSql}
@@ -164,6 +170,12 @@ export function listExpensesPage(
     whereParams.push(options.category);
   }
 
+  const trimmedVehicleId = options.vehicleId?.trim();
+  if (trimmedVehicleId) {
+    clauses.push('e.vehicle_id = ?');
+    whereParams.push(trimmedVehicleId);
+  }
+
   const trimmedQuery = options.query?.trim();
   if (trimmedQuery) {
     const pattern = `%${escapeLikePattern(trimmedQuery.toLowerCase())}%`;
@@ -196,7 +208,7 @@ export function listExpensesPage(
   const rows = db
     .prepare(
       `SELECT e.id, e.user_id, e.expense_date, e.category, e.amount_cents,
-              e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.notes,
+              e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.vehicle_id, e.notes,
               e.created_at, e.updated_at,
               r.id AS receipt_id, r.mime_type AS receipt_mime_type,
               r.size_bytes AS receipt_size_bytes, r.created_at AS receipt_created_at

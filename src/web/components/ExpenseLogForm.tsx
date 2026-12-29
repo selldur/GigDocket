@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { ExpenseCategory, NewExpensePayload } from '../api/types.js';
+import type { ExpenseCategory, NewExpensePayload, Vehicle } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
 import { todayIsoDate } from '../utils/format.js';
 import { resizeReceiptImage } from '../utils/imageResize.js';
@@ -8,6 +8,7 @@ import { defaultOfflineQueueStorage, generateOfflineId, isNetworkError } from '.
 import { DraftResumeBanner } from './DraftResumeBanner.js';
 import { ExpenseFormFields, isExpenseCategory, validateExpenseFormInput } from './ExpenseFormFields.js';
 import { ReceiptIcon } from './Icons.js';
+import { VehiclePickerField } from './VehiclePickerField.js';
 
 const EXPENSE_DRAFT_SCOPE = 'expense';
 
@@ -26,6 +27,7 @@ interface ExpenseDraft {
 
 interface ExpenseLogFormProps {
   readonly userId: string;
+  readonly vehicles: readonly Vehicle[];
   readonly storeSuggestions: readonly string[];
   readonly locationSuggestions: readonly string[];
   readonly onSaved: (message: string) => Promise<void>;
@@ -35,6 +37,7 @@ interface ExpenseLogFormProps {
 /** Log Expense form with draft checkpoints, receipt compression, and offline queueing. */
 export function ExpenseLogForm({
   userId,
+  vehicles,
   storeSuggestions,
   locationSuggestions,
   onSaved,
@@ -42,6 +45,7 @@ export function ExpenseLogForm({
 }: ExpenseLogFormProps) {
   const [amount, setAmount] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('fuel');
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [store, setStore] = useState('');
   const [location, setLocation] = useState('');
   const [odometer, setOdometer] = useState('');
@@ -197,7 +201,15 @@ export function ExpenseLogForm({
     }
 
     setSaving(true);
-    const expensePayload: NewExpensePayload = validated.payload;
+    const activeVehicles = vehicles.filter((v) => v.archivedAt === null);
+    const chosenVehicleId =
+      category !== 'non_car' && activeVehicles.length >= 2
+        ? (vehicleId ?? (activeVehicles.find((v) => v.isDefault) ?? activeVehicles[0])?.id ?? null)
+        : null;
+    const expensePayload: NewExpensePayload = {
+      ...validated.payload,
+      ...(chosenVehicleId ? { vehicleId: chosenVehicleId } : {}),
+    };
 
     let preparedReceipt: Blob | undefined;
     const receiptName = receiptFile?.name;
@@ -281,6 +293,10 @@ export function ExpenseLogForm({
           onFullTankChange={(val) => { setHasUserEdited(true); setIsFullTank(val); }}
           onDateChange={(val) => { setHasUserEdited(true); setDateTouched(true); setExpenseDate(val); }}
         />
+
+        {category !== 'non_car' && (
+          <VehiclePickerField id="expense-vehicle" vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />
+        )}
 
         <div className="field">
           <label htmlFor="expense-notes">Notes (Optional)</label>

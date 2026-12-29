@@ -119,7 +119,7 @@ export function parseCommonHistoryQuery(
   };
 }
 
-/** Parses shift history query parameters including optional `platform` filter. */
+/** Parses shift history query parameters including optional `platform` and `vehicleId` filters. */
 export function parseShiftHistoryQuery(
   fromRaw: string | undefined,
   toRaw: string | undefined,
@@ -127,6 +127,7 @@ export function parseShiftHistoryQuery(
   queryRaw: string | undefined,
   limitRaw: string | undefined,
   offsetRaw: string | undefined,
+  vehicleIdRaw?: string | undefined,
 ): QueryParseResult<ShiftListFilter> {
   const base = parseCommonHistoryQuery(fromRaw, toRaw, queryRaw, limitRaw, offsetRaw);
   if (!base.ok) return base;
@@ -142,16 +143,28 @@ export function parseShiftHistoryQuery(
     }
   }
 
+  let vehicleId: string | undefined;
+  if (vehicleIdRaw !== undefined) {
+    const trimmed = vehicleIdRaw.trim();
+    if (trimmed.length > 64) {
+      return { ok: false, message: 'Invalid "vehicleId" (max 64 characters)' };
+    }
+    if (trimmed.length > 0) {
+      vehicleId = trimmed;
+    }
+  }
+
   return {
     ok: true,
     value: {
       ...base.value,
       ...(platform ? { platform } : {}),
+      ...(vehicleId ? { vehicleId } : {}),
     },
   };
 }
 
-/** Parses expense history query parameters including optional `category` filter. */
+/** Parses expense history query parameters including optional `category` and `vehicleId` filters. */
 export function parseExpenseHistoryQuery(
   fromRaw: string | undefined,
   toRaw: string | undefined,
@@ -159,6 +172,7 @@ export function parseExpenseHistoryQuery(
   queryRaw: string | undefined,
   limitRaw: string | undefined,
   offsetRaw: string | undefined,
+  vehicleIdRaw?: string | undefined,
 ): QueryParseResult<ExpenseListFilter> {
   const base = parseCommonHistoryQuery(fromRaw, toRaw, queryRaw, limitRaw, offsetRaw);
   if (!base.ok) return base;
@@ -174,11 +188,23 @@ export function parseExpenseHistoryQuery(
     }
   }
 
+  let vehicleId: string | undefined;
+  if (vehicleIdRaw !== undefined) {
+    const trimmed = vehicleIdRaw.trim();
+    if (trimmed.length > 64) {
+      return { ok: false, message: 'Invalid "vehicleId" (max 64 characters)' };
+    }
+    if (trimmed.length > 0) {
+      vehicleId = trimmed;
+    }
+  }
+
   return {
     ok: true,
     value: {
       ...base.value,
       ...(category ? { category } : {}),
+      ...(vehicleId ? { vehicleId } : {}),
     },
   };
 }

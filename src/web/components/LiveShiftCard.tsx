@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { ActiveShift, ToastPayload } from '../api/types.js';
+import type { ActiveShift, ToastPayload, Vehicle } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
 import { formatElapsed, formatLocalTime, formatMiles, localDateFromIsoTimestamp, parseStopsInput, todayIsoDate } from '../utils/format.js';
 import {
@@ -19,6 +19,7 @@ import {
   validateShiftPayInput,
   type SplitLegDraft,
 } from './ShiftSplitsEditor.js';
+import { VehiclePickerField } from './VehiclePickerField.js';
 
 interface ShiftEndDraft {
   readonly endOdo: string;
@@ -33,6 +34,7 @@ interface ShiftEndDraft {
 interface LiveShiftCardProps {
   readonly userId: string;
   readonly activeShift: ActiveShift | null;
+  readonly vehicles: readonly Vehicle[];
   readonly offlineQueue: readonly OfflineQueueItem[];
   readonly onActiveShiftChange: (shift: ActiveShift | null) => void;
   readonly onShiftEnded: () => void;
@@ -44,6 +46,7 @@ interface LiveShiftCardProps {
 export function LiveShiftCard({
   userId,
   activeShift,
+  vehicles,
   offlineQueue,
   onActiveShiftChange,
   onShiftEnded,
@@ -58,6 +61,7 @@ export function LiveShiftCard({
   const [tips, setTips] = useState('');
   const [stops, setStops] = useState('');
   const [splitRows, setSplitRows] = useState<SplitLegDraft[]>([]);
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -88,7 +92,8 @@ export function LiveShiftCard({
     if (activeShift?.notes) {
       setNotes((prev) => (prev === '' ? activeShift.notes : prev));
     }
-  }, [activeShift?.id, activeShift?.notes]);
+    setVehicleId(activeShift?.vehicleId ?? null);
+  }, [activeShift?.id, activeShift?.notes, activeShift?.vehicleId]);
 
   useEffect(() => {
     setHasUserEdited(false);
@@ -165,8 +170,14 @@ export function LiveShiftCard({
       validatedStart = parsedStart;
     }
     setSaving(true);
+    const activeVehicles = vehicles.filter((v) => v.archivedAt === null);
+    const defaultVehicleId =
+      activeVehicles.length >= 2
+        ? (vehicleId ?? (activeVehicles.find((v) => v.isDefault) ?? activeVehicles[0])?.id ?? null)
+        : null;
     const payload = {
       ...(validatedStart !== undefined ? { startOdometer: validatedStart } : {}),
+      ...(defaultVehicleId ? { vehicleId: defaultVehicleId } : {}),
       startedAt: new Date().toISOString(),
       notes: notes.trim() || undefined,
     };
@@ -264,6 +275,7 @@ export function LiveShiftCard({
       tipsCents: pay.tipsCents,
       ...(stopsCount !== null ? { stopsCount } : {}),
       ...(pay.splits ? { splits: pay.splits } : {}),
+      ...(vehicleId ? { vehicleId } : {}),
       notes: notes.trim() || undefined,
       endedAt: new Date().toISOString(),
       shiftDate: localDateFromIsoTimestamp(activeShift.startedAt) ?? todayIsoDate(),
@@ -371,6 +383,7 @@ export function LiveShiftCard({
             <label htmlFor="live-start-odo">Start Odometer (Optional)</label>
             <input id="live-start-odo" type="text" inputMode="decimal" autoComplete="off" placeholder="Enter now or when at car" value={startOdo} onChange={(e) => setStartOdo(e.target.value)} />
           </div>
+          <VehiclePickerField id="live-start-vehicle" vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />
           <div className="field">
             <label htmlFor="live-start-notes">Notes (Optional)</label>
             <input id="live-start-notes" type="text" maxLength={500} placeholder="Dinner rush, rain bonus…" value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -441,6 +454,7 @@ export function LiveShiftCard({
           <label htmlFor="live-shift-stops">Stops (Optional)</label>
           <input id="live-shift-stops" type="text" inputMode="numeric" autoComplete="off" placeholder="e.g. 14" value={stops} onChange={(e) => { setHasUserEdited(true); setStops(e.target.value); }} />
         </div>
+        <VehiclePickerField id="live-end-vehicle" vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />
         <div className="field">
           <label htmlFor="live-end-notes">Notes (Optional)</label>
           <input id="live-end-notes" type="text" maxLength={500} placeholder="Dinner rush, rain bonus…" value={notes} onChange={(e) => { setHasUserEdited(true); setNotes(e.target.value); }} />

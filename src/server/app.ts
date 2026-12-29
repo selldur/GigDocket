@@ -6,6 +6,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { sessionMiddleware } from './middleware/auth.js';
 import { csrfOriginMiddleware } from './middleware/csrf.js';
 import { securityHeadersMiddleware } from './middleware/security.js';
+import { createAdminBackupRoutes } from './routes/adminBackup.js';
 import { createAuthRoutes } from './routes/auth.js';
 import { createDiagRoutes } from './routes/diag.js';
 import { createExpensesRoutes } from './routes/expenses.js';
@@ -15,6 +16,7 @@ import { createPreferencesRoutes } from './routes/preferences.js';
 import { createReceiptRoutes } from './routes/receipts.js';
 import { createShiftsRoutes } from './routes/shifts.js';
 import { createSummaryRoutes } from './routes/summary.js';
+import { createVehiclesRoutes } from './routes/vehicles.js';
 import type { AppEnv, ServerDependencies } from './types.js';
 
 const MIME_TYPES: Record<string, string> = {
@@ -67,6 +69,8 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
   app.use('/diag', sessionMiddleware(deps.auth, { readOnly: true }));
 
   app.route('/api/auth', createAuthRoutes(deps));
+  app.route('/api', createAdminBackupRoutes(deps));
+  app.route('/api', createVehiclesRoutes(deps));
   app.route('/api', createExportRoutes(deps));
   app.route('/api', createInsightsRoutes(deps));
   app.route('/api', createReceiptRoutes(deps));

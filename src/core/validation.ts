@@ -100,6 +100,14 @@ const shiftSplitsArraySchema = z
   .max(10, 'At most 10 app splits are allowed per shift')
   .optional();
 
+const vehicleIdSchema = z
+  .string()
+  .trim()
+  .min(1, 'Vehicle ID cannot be empty')
+  .max(64, 'Vehicle ID must be at most 64 characters')
+  .nullable()
+  .optional();
+
 /** Validates a new shift payload, enforcing endOdometer > startOdometer and integer cents. */
 export const newShiftSchema: z.ZodType<NewShiftInput> = z
   .object({
@@ -132,6 +140,7 @@ export const newShiftSchema: z.ZodType<NewShiftInput> = z
       .optional(),
     stopsCount: stopsCountSchema,
     splits: shiftSplitsArraySchema,
+    vehicleId: vehicleIdSchema,
     notes: z
       .string()
       .trim()
@@ -177,6 +186,7 @@ export const startShiftSchema: z.ZodType<StartShiftInput> = z.object({
     .max(9_999_999, 'Start odometer is out of range')
     .nullable()
     .optional(),
+  vehicleId: vehicleIdSchema,
   startedAt: isoTimestampSchema.optional(),
   notes: z
     .string()
@@ -219,6 +229,7 @@ export const endShiftSchema: z.ZodType<EndShiftInput> = z.object({
     .optional(),
   stopsCount: stopsCountSchema,
   splits: shiftSplitsArraySchema,
+  vehicleId: vehicleIdSchema,
   notes: z
     .string()
     .trim()
@@ -269,6 +280,7 @@ export const newExpenseSchema: z.ZodType<NewExpenseInput> = z
       .nullable()
       .optional(),
     isFullTank: z.boolean().nullable().optional(),
+    vehicleId: vehicleIdSchema,
     notes: z
       .string()
       .trim()

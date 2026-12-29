@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { NewShiftPayload } from '../api/types.js';
+import type { NewShiftPayload, Vehicle } from '../api/types.js';
 import {
   clearDraft,
   loadDraft,
@@ -25,6 +25,7 @@ import {
   validateShiftPayInput,
   type SplitLegDraft,
 } from './ShiftSplitsEditor.js';
+import { VehiclePickerField } from './VehiclePickerField.js';
 
 const MISSED_DRAFT_SCOPE = 'shift_missed';
 
@@ -45,6 +46,7 @@ interface ShiftMissedDraft {
 
 interface MissedShiftFormProps {
   readonly userId: string;
+  readonly vehicles: readonly Vehicle[];
   readonly onSaved: () => void;
   readonly onChanged: (message: string) => void;
   readonly onQueuedOffline: (message: string) => Promise<void>;
@@ -53,6 +55,7 @@ interface MissedShiftFormProps {
 /** Form for logging a past/missed shift with draft checkpoints and offline queueing. */
 export function MissedShiftForm({
   userId,
+  vehicles,
   onSaved,
   onChanged,
   onQueuedOffline,
@@ -65,6 +68,7 @@ export function MissedShiftForm({
   const [tips, setTips] = useState('');
   const [stops, setStops] = useState('');
   const [splitRows, setSplitRows] = useState<SplitLegDraft[]>([]);
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [shiftDate, setShiftDate] = useState(todayIsoDate);
   const [dateTouched, setDateTouched] = useState(false);
   const [startTime, setStartTime] = useState('');
@@ -188,6 +192,11 @@ export function MissedShiftForm({
     if (hasStart && hasEnd && !timestamps) return setFormError('Enter a valid date, start time, and end time.');
 
     setSaving(true);
+    const activeVehicles = vehicles.filter((v) => v.archivedAt === null);
+    const chosenVehicleId =
+      activeVehicles.length >= 2
+        ? (vehicleId ?? (activeVehicles.find((v) => v.isDefault) ?? activeVehicles[0])?.id ?? null)
+        : null;
     const payload: NewShiftPayload = {
       shiftDate,
       platform: pay.platform,
@@ -197,6 +206,7 @@ export function MissedShiftForm({
       tipsCents: pay.tipsCents,
       ...(stopsCount !== null ? { stopsCount } : {}),
       ...(pay.splits ? { splits: pay.splits } : {}),
+      ...(chosenVehicleId ? { vehicleId: chosenVehicleId } : {}),
       notes: notes.trim() || undefined,
       ...(timestamps ? { startedAt: timestamps.startedAt, endedAt: timestamps.endedAt } : {}),
     };
@@ -286,6 +296,7 @@ export function MissedShiftForm({
             <span>{formatDuration(timestamps.durationMinutes)}</span>
           </div>
         )}
+        <VehiclePickerField id="shift-vehicle" vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />
         <div className="field">
           <label htmlFor="shift-notes">Notes (Optional)</label>
           <input id="shift-notes" type="text" maxLength={500} placeholder="Dinner rush, rain bonus…" value={notes} onChange={(e) => { setHasUserEdited(true); setNotes(e.target.value); }} />

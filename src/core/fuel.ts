@@ -17,6 +17,8 @@ interface ValidFuelRow {
   readonly isFullTank: boolean;
 }
 
+const DEFAULT_VEHICLE_KEY = '__default__';
+
 /** Returns a zeroed FuelEconomySummary with all derived metrics set to null. */
 export function emptyFuelEconomySummary(): FuelEconomySummary {
   return {
@@ -41,7 +43,11 @@ export function emptyFuelEconomySummary(): FuelEconomySummary {
  * Computes fuel efficiency (MPG), fuel cost per mile, average price per gallon,
  * and per-tank intervals from `fuel` expenses.
  *
- * `anchorExpenses` (optional) primes the prior full-tank odometer and any
+ * Odometer/partial chains are isolated per `vehicleId` (treating null/undefined
+ * as `'__default__'`), so interleaved fill-ups across multiple vehicles never
+ * corrupt each other's MPG intervals.
+ *
+ * `anchorExpenses` (optional) primes each vehicle's prior full-tank odometer and
  * subsequent partial fill-ups before the selected period without inflating
  * period fill-up counts, gallons, or spend.
  */
@@ -87,99 +93,111 @@ export function computeFuelEconomy(
     (row) => row.category === 'fuel' && !periodFuelIds.has(row.id),
   );
 
-  const validAnchors = extractAndSortValidFuelRows(uniqueAnchors);
-  const validPeriod = extractAndSortValidFuelRows(periodFuelRows);
-
-  let anchorOdo: number | null = null;
-  let lastSeenOdo: number | null = null;
-  let pendingGallons = 0;
-  let pendingCents = 0;
-  let pendingPartialCount = 0;
-
-  for (const row of validAnchors) {
-    if (row.isFullTank) {
-      anchorOdo = row.odometer;
-      lastSeenOdo = row.odometer;
-      pendingGallons = 0;
-      pendingCents = 0;
-      pendingPartialCount = 0;
-    } else if (anchorOdo !== null && lastSeenOdo !== null) {
-      // Allow same-odometer partial top-offs (e.g. split pump receipts) to merge cleanly.
-      if (row.odometer >= lastSeenOdo) {
-        pendingGallons += row.fuelGallons;
-        pendingCents += row.expense.amountCents;
-        pendingPartialCount += 1;
-        lastSeenOdo = row.odometer;
-      } else {
-        anchorOdo = null;
-        lastSeenOdo = null;
-        pendingGallons = 0;
-        pendingCents = 0;
-        pendingPartialCount = 0;
-      }
-    }
-  }
+  const anchorsByVehicle = groupByVehicle(extractAndSortValidFuelRows(uniqueAnchors));
+  const periodByVehicle = groupByVehicle(extractAndSortValidFuelRows(periodFuelRows));
 
   const intervalsByExpenseId = new Map<string, FuelFillupInterval>();
   let intervalCount = 0;
   let trackedMilesRaw = 0;
   let intervalGallonsRaw = 0;
   let intervalCostCents = 0;
-  let lastTankMpg: number | null = null;
-  let lastTankCostPerMile: number | null = null;
+  let pendingPartialCount = 0;
+  let latestIntervalRow: ValidFuelRow | null = null;
+  let latestInterval: FuelFillupInterval | null = null;
 
-  for (const row of validPeriod) {
-    if (!row.isFullTank) {
-      if (anchorOdo !== null && lastSeenOdo !== null) {
+  for (const [vehicleKey, vehiclePeriod] of periodByVehicle) {
+    const vehicleAnchors = anchorsByVehicle.get(vehicleKey) ?? [];
+    let anchorOdo: number | null = null;
+    let lastSeenOdo: number | null = null;
+    let pendingGallons = 0;
+    let pendingCents = 0;
+    let vehiclePendingPartials = 0;
+
+    for (const row of vehicleAnchors) {
+      if (row.isFullTank) {
+        anchorOdo = row.odometer;
+        lastSeenOdo = row.odometer;
+        pendingGallons = 0;
+        pendingCents = 0;
+        vehiclePendingPartials = 0;
+      } else if (anchorOdo !== null && lastSeenOdo !== null) {
         // Allow same-odometer partial top-offs (e.g. split pump receipts) to merge cleanly.
         if (row.odometer >= lastSeenOdo) {
           pendingGallons += row.fuelGallons;
           pendingCents += row.expense.amountCents;
-          pendingPartialCount += 1;
+          vehiclePendingPartials += 1;
           lastSeenOdo = row.odometer;
         } else {
           anchorOdo = null;
           lastSeenOdo = null;
           pendingGallons = 0;
           pendingCents = 0;
-          pendingPartialCount = 0;
+          vehiclePendingPartials = 0;
         }
       }
-      continue;
     }
 
-    if (anchorOdo !== null && row.odometer > anchorOdo) {
-      const miles = roundTo(row.odometer - anchorOdo, 2);
-      const gallons = roundTo(pendingGallons + row.fuelGallons, 3);
-      const costCents = pendingCents + row.expense.amountCents;
-      const mpg = roundTo(miles / gallons, 1);
-      const costPerMile = roundTo(costCents / 100 / miles, 3);
+    for (const row of vehiclePeriod) {
+      if (!row.isFullTank) {
+        if (anchorOdo !== null && lastSeenOdo !== null) {
+          // Allow same-odometer partial top-offs (e.g. split pump receipts) to merge cleanly.
+          if (row.odometer >= lastSeenOdo) {
+            pendingGallons += row.fuelGallons;
+            pendingCents += row.expense.amountCents;
+            vehiclePendingPartials += 1;
+            lastSeenOdo = row.odometer;
+          } else {
+            anchorOdo = null;
+            lastSeenOdo = null;
+            pendingGallons = 0;
+            pendingCents = 0;
+            vehiclePendingPartials = 0;
+          }
+        }
+        continue;
+      }
 
-      intervalsByExpenseId.set(row.expense.id, {
-        expenseId: row.expense.id,
-        miles,
-        gallons,
-        costCents,
-        mpg,
-        costPerMile,
-        mergedPartialCount: pendingPartialCount,
-      });
+      if (anchorOdo !== null && row.odometer > anchorOdo) {
+        const miles = roundTo(row.odometer - anchorOdo, 2);
+        const gallons = roundTo(pendingGallons + row.fuelGallons, 3);
+        const costCents = pendingCents + row.expense.amountCents;
+        const mpg = roundTo(miles / gallons, 1);
+        const costPerMile = roundTo(costCents / 100 / miles, 3);
 
-      intervalCount += 1;
-      trackedMilesRaw += miles;
-      intervalGallonsRaw += gallons;
-      intervalCostCents += costCents;
-      lastTankMpg = mpg;
-      lastTankCostPerMile = costPerMile;
+        const interval: FuelFillupInterval = {
+          expenseId: row.expense.id,
+          miles,
+          gallons,
+          costCents,
+          mpg,
+          costPerMile,
+          mergedPartialCount: vehiclePendingPartials,
+        };
+
+        intervalsByExpenseId.set(row.expense.id, interval);
+        intervalCount += 1;
+        trackedMilesRaw += miles;
+        intervalGallonsRaw += gallons;
+        intervalCostCents += costCents;
+
+        if (!latestIntervalRow || compareFuelRows(row, latestIntervalRow) > 0) {
+          latestIntervalRow = row;
+          latestInterval = interval;
+        }
+      }
+
+      anchorOdo = row.odometer;
+      lastSeenOdo = row.odometer;
+      pendingGallons = 0;
+      pendingCents = 0;
+      vehiclePendingPartials = 0;
     }
 
-    anchorOdo = row.odometer;
-    lastSeenOdo = row.odometer;
-    pendingGallons = 0;
-    pendingCents = 0;
-    pendingPartialCount = 0;
+    pendingPartialCount += vehiclePendingPartials;
   }
 
+  const lastTankMpg = latestInterval ? latestInterval.mpg : null;
+  const lastTankCostPerMile = latestInterval ? latestInterval.costPerMile : null;
   const trackedMiles = roundTo(trackedMilesRaw, 2);
   const totalGallons = roundTo(totalGallonsRaw, 3);
   const avgPricePerGallon =
@@ -220,6 +238,22 @@ export function computeFuelEconomy(
   };
 }
 
+function groupByVehicle(
+  rows: readonly ValidFuelRow[],
+): Map<string, ValidFuelRow[]> {
+  const groups = new Map<string, ValidFuelRow[]>();
+  for (const row of rows) {
+    const key = row.expense.vehicleId ?? DEFAULT_VEHICLE_KEY;
+    const bucket = groups.get(key);
+    if (bucket) {
+      bucket.push(row);
+    } else {
+      groups.set(key, [row]);
+    }
+  }
+  return groups;
+}
+
 function extractAndSortValidFuelRows(
   expenses: readonly Expense[],
 ): ValidFuelRow[] {
@@ -242,15 +276,17 @@ function extractAndSortValidFuelRows(
     }
   }
 
-  valid.sort(
-    (a, b) =>
-      a.expense.expenseDate.localeCompare(b.expense.expenseDate) ||
-      a.odometer - b.odometer ||
-      a.expense.createdAt.localeCompare(b.expense.createdAt) ||
-      a.expense.id.localeCompare(b.expense.id),
-  );
-
+  valid.sort(compareFuelRows);
   return valid;
+}
+
+function compareFuelRows(a: ValidFuelRow, b: ValidFuelRow): number {
+  return (
+    a.expense.expenseDate.localeCompare(b.expense.expenseDate) ||
+    a.odometer - b.odometer ||
+    a.expense.createdAt.localeCompare(b.expense.createdAt) ||
+    a.expense.id.localeCompare(b.expense.id)
+  );
 }
 
 function roundTo(value: number, decimals: number): number {

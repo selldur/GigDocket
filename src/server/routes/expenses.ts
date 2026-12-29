@@ -32,6 +32,7 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
       c.req.query('q'),
       c.req.query('limit'),
       c.req.query('offset'),
+      c.req.query('vehicleId'),
     );
     if (!query.ok) {
       return c.json({ error: 'VALIDATION_ERROR', message: query.message }, 400);
@@ -62,8 +63,15 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
     const body = await parseJsonBody(c, newExpenseSchema, 'Invalid expense payload');
     if (!body.ok) return body.response;
 
-    const expense = createExpense(deps.db, session.user.id, body.data);
-    return c.json({ expense }, 201);
+    try {
+      const expense = createExpense(deps.db, session.user.id, body.data);
+      return c.json({ expense }, 201);
+    } catch (err) {
+      if (isVehicleNotFoundError(err)) {
+        return c.json({ error: 'VALIDATION_ERROR', message: 'Vehicle not found' }, 400);
+      }
+      throw err;
+    }
   });
 
   routes.patch('/expenses/:id', async (c) => {
@@ -74,16 +82,23 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
     const body = await parseJsonBody(c, newExpenseSchema, 'Invalid expense payload');
     if (!body.ok) return body.response;
 
-    const expense = updateExpense(
-      deps.db,
-      session.user.id,
-      c.req.param('id'),
-      body.data,
-    );
-    if (!expense) {
-      return c.json({ error: 'NOT_FOUND', message: 'Expense not found' }, 404);
+    try {
+      const expense = updateExpense(
+        deps.db,
+        session.user.id,
+        c.req.param('id'),
+        body.data,
+      );
+      if (!expense) {
+        return c.json({ error: 'NOT_FOUND', message: 'Expense not found' }, 404);
+      }
+      return c.json({ expense });
+    } catch (err) {
+      if (isVehicleNotFoundError(err)) {
+        return c.json({ error: 'VALIDATION_ERROR', message: 'Vehicle not found' }, 400);
+      }
+      throw err;
     }
-    return c.json({ expense });
   });
 
   routes.delete('/expenses/:id', async (c) => {
@@ -107,4 +122,8 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   return routes;
+}
+
+function isVehicleNotFoundError(err: unknown): boolean {
+  return err instanceof Error && err.message === 'Vehicle not found';
 }

@@ -106,6 +106,18 @@ export function createLogger(options: LoggerOptions = {}): AppLogger {
       scrubCounts: { ...totals },
       recentLogs: [...ring],
       lastCrashLog: input.lastCrashLog ?? null,
+      ...(input.schemaVersion !== undefined
+        ? { schemaVersion: input.schemaVersion }
+        : {}),
+      ...(input.quickCheck !== undefined
+        ? { quickCheck: input.quickCheck }
+        : {}),
+      ...(input.corruptFileCount !== undefined
+        ? { corruptFileCount: input.corruptFileCount }
+        : {}),
+      ...(input.recentLogFileTail !== undefined
+        ? { recentLogFileTail: [...input.recentLogFileTail] }
+        : {}),
     }),
   };
 }

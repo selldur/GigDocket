@@ -60,7 +60,7 @@ export function listExpensesWithReceiptStorage(
 
   const sql = `
     SELECT e.id, e.user_id, e.expense_date, e.category, e.amount_cents,
-           e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.notes,
+           e.store, e.location, e.odometer, e.fuel_gallons, e.is_full_tank, e.vehicle_id, e.notes,
            e.created_at, e.updated_at,
            r.id AS receipt_id, r.mime_type AS receipt_mime_type,
            r.size_bytes AS receipt_size_bytes, r.created_at AS receipt_created_at,

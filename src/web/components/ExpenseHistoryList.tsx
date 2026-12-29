@@ -3,6 +3,7 @@ import type {
   Expense,
   ExpenseCategory,
   FuelFillupInterval,
+  Vehicle,
   WeekStartDay,
 } from '../api/types.js';
 import {
@@ -29,6 +30,7 @@ const CATEGORY_OPTIONS = EXPENSE_CATEGORIES.map((category) => ({
 
 interface ExpenseHistoryListProps {
   readonly expenses: readonly Expense[];
+  readonly vehicles: readonly Vehicle[];
   readonly fuelIntervals: ReadonlyMap<string, FuelFillupInterval>;
   readonly totalCount: number;
   readonly filteredTotalCents: number;
@@ -60,6 +62,7 @@ interface ExpenseHistoryListProps {
 /** Presentational Expense History list with filter bar, MPG rows, and 4-state UI. */
 export function ExpenseHistoryList({
   expenses,
+  vehicles,
   fuelIntervals,
   totalCount,
   filteredTotalCents,
@@ -88,6 +91,11 @@ export function ExpenseHistoryList({
   onOpenDiagnostics,
 }: ExpenseHistoryListProps) {
   const remaining = Math.max(0, totalCount - expenses.length);
+  const showVehicleLabels = vehicles.filter((v) => v.archivedAt === null).length >= 2;
+  const vehicleNames = new Map<string, string>();
+  if (showVehicleLabels) {
+    for (const v of vehicles) vehicleNames.set(v.id, v.name);
+  }
 
   return (
     <div>
@@ -177,7 +185,11 @@ export function ExpenseHistoryList({
                     )}
                   </div>
                   <div className="row-sub">
-                    {formatExpenseSubtitle(expense, fuelIntervals.get(expense.id))}
+                    {formatExpenseSubtitle(
+                      expense,
+                      fuelIntervals.get(expense.id),
+                      showVehicleLabels && expense.vehicleId ? vehicleNames.get(expense.vehicleId) : undefined,
+                    )}
                   </div>
                 </div>
                 <div className="row-amount negative tabular">
@@ -224,6 +236,7 @@ export function ExpenseHistoryList({
 function formatExpenseSubtitle(
   expense: Expense,
   interval?: FuelFillupInterval,
+  vehicleName?: string,
 ): string {
   const fuelPrice =
     expense.category === 'fuel' && expense.fuelGallons !== null
@@ -241,6 +254,7 @@ function formatExpenseSubtitle(
 
   return [
     expense.expenseDate,
+    vehicleName ?? '',
     expense.location,
     expense.odometer !== null ? `Odo ${expense.odometer}` : '',
     fuelPart,

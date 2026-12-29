@@ -5,6 +5,7 @@ import type {
   Shift,
   ShiftFilteredTotals,
   ToastPayload,
+  Vehicle,
 } from '../api/types.js';
 import {
   formatCents,
@@ -25,6 +26,7 @@ interface ShiftHistorySectionProps {
   readonly userId: string;
   readonly refreshToken: number;
   readonly reloadKey: number;
+  readonly vehicles: readonly Vehicle[];
   readonly onChanged: (payload: string | ToastPayload) => void;
   readonly onOpenDiagnostics: () => void;
 }
@@ -34,6 +36,7 @@ export function ShiftHistorySection({
   userId,
   refreshToken,
   reloadKey,
+  vehicles,
   onChanged,
   onOpenDiagnostics,
 }: ShiftHistorySectionProps) {
@@ -199,6 +202,12 @@ export function ShiftHistorySection({
     });
   }
 
+  const vehicleNames = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const v of vehicles) map.set(v.id, v.name);
+    return map;
+  }, [vehicles]);
+  const showVehicleLabels = vehicles.filter((v) => v.archivedAt === null).length >= 2;
   const weekStartDay = loadCachedPreferences(userId).weekStartDay;
   const remaining = Math.max(0, totalCount - shifts.length);
   const totalsSummaryText = `${formatCents(filteredTotals.totalIncomeCents)} · ${formatMiles(filteredTotals.totalMiles)} mi`;
@@ -285,6 +294,7 @@ export function ShiftHistorySection({
                     <div className="row-title">{shift.platform}</div>
                     <div className="row-sub tabular">
                       {shift.shiftDate} · {formatMiles(miles)} mi ({shift.startOdometer} → {shift.endOdometer})
+                      {showVehicleLabels && shift.vehicleId && vehicleNames.get(shift.vehicleId) ? ` · ${vehicleNames.get(shift.vehicleId)}` : ''}
                       {shift.durationMinutes !== null ? ` · ${formatDuration(shift.durationMinutes)}` : ''}
                       {shift.stopsCount !== null ? ` · ${shift.stopsCount} ${shift.stopsCount === 1 ? 'stop' : 'stops'}` : ''}
                       {shift.splits && shift.splits.length > 0 ? ` · ${formatShiftSplitsSummary(shift.splits)}` : ''}
@@ -330,6 +340,7 @@ export function ShiftHistorySection({
 
       <EditEntrySheet
         target={editing}
+        vehicles={vehicles}
         onClose={() => setEditing(null)}
         onSaved={(updated) => {
           if (updated.kind === 'shift') {

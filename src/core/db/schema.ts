@@ -202,6 +202,35 @@ const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 9,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS vehicles (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          is_default INTEGER NOT NULL DEFAULT 0 CHECK(is_default IN (0, 1)),
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_vehicles_user
+          ON vehicles(user_id, archived_at, is_default DESC, created_at ASC);
+
+        ALTER TABLE shifts ADD COLUMN vehicle_id TEXT REFERENCES vehicles(id) ON DELETE SET NULL;
+        ALTER TABLE active_shifts ADD COLUMN vehicle_id TEXT REFERENCES vehicles(id) ON DELETE SET NULL;
+        ALTER TABLE expenses ADD COLUMN vehicle_id TEXT REFERENCES vehicles(id) ON DELETE SET NULL;
+
+        CREATE INDEX IF NOT EXISTS idx_shifts_user_vehicle
+          ON shifts(user_id, vehicle_id);
+
+        CREATE INDEX IF NOT EXISTS idx_expenses_user_vehicle
+          ON expenses(user_id, vehicle_id);
+      `);
+    },
+  },
 ];
 
 /**

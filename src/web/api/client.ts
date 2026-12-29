@@ -22,7 +22,10 @@ import type {
   TaxYearPreview,
   UpdateActiveShiftPayload,
   UpdatePreferencesInput,
+  UpdateVehicleInput,
   UserPreferences,
+  Vehicle,
+  NewVehicleInput,
 } from './types.js';
 
 /** Typed HTTP error returned by GigDocket API endpoints. */
@@ -105,6 +108,7 @@ export const api = {
       from?: string;
       to?: string;
       platform?: string;
+      vehicleId?: string;
       q?: string;
       limit?: number;
       offset?: number;
@@ -160,6 +164,7 @@ export const api = {
       from?: string;
       to?: string;
       category?: ExpenseCategory;
+      vehicleId?: string;
       q?: string;
       limit?: number;
       offset?: number;
@@ -251,6 +256,39 @@ export const api = {
       `/api/export/packet?year=${encodeURIComponent(String(year))}&irsRateCents=${Math.round(irsRateCents)}`,
       `gigdocket-tax-packet-${String(year)}.zip`,
     ),
+
+  listVehicles: (options?: { includeArchived?: boolean }) =>
+    requestJson<{ vehicles: Vehicle[] }>(
+      options?.includeArchived
+        ? '/api/vehicles?includeArchived=true'
+        : '/api/vehicles',
+    ),
+
+  createVehicle: (payload: NewVehicleInput) =>
+    requestJson<{ vehicle: Vehicle }>('/api/vehicles', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  updateVehicle: (id: string, payload: UpdateVehicleInput) =>
+    requestJson<{ vehicle: Vehicle }>(
+      `/api/vehicles/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: payload,
+      },
+    ),
+
+  deleteVehicle: (id: string) =>
+    requestJson<{ deleted: boolean }>(
+      `/api/vehicles/${encodeURIComponent(id)}`,
+      {
+        method: 'DELETE',
+      },
+    ),
+
+  downloadAdminBackup: () =>
+    downloadBinary('/api/admin/backup', 'gigdocket-backup.db'),
 
   getDiagnostics: () => requestJson<DiagnosticsSnapshot>('/diag'),
 };
@@ -366,6 +404,7 @@ function buildQuerySuffix(params: {
   to?: string;
   platform?: string;
   category?: string;
+  vehicleId?: string;
   q?: string;
   limit?: number;
   offset?: number;
@@ -375,6 +414,7 @@ function buildQuerySuffix(params: {
   if (params.to) qs.set('to', params.to);
   if (params.platform) qs.set('platform', params.platform);
   if (params.category) qs.set('category', params.category);
+  if (params.vehicleId) qs.set('vehicleId', params.vehicleId);
   if (params.q) qs.set('q', params.q);
   if (params.limit !== undefined) qs.set('limit', String(params.limit));
   if (params.offset !== undefined) qs.set('offset', String(params.offset));

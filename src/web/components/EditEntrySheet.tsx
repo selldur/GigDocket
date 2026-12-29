@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { EditTarget, Expense, ExpenseCategory, ReceiptMetadata } from '../api/types.js';
+import type { EditTarget, Expense, ExpenseCategory, ReceiptMetadata, Vehicle } from '../api/types.js';
 import {
   buildShiftTimestamps,
   formatLocalTime,
@@ -17,9 +17,11 @@ import {
   validateShiftPayInput,
   type SplitLegDraft,
 } from './ShiftSplitsEditor.js';
+import { VehiclePickerField } from './VehiclePickerField.js';
 
 interface EditEntrySheetProps {
   readonly target: EditTarget | null;
+  readonly vehicles: readonly Vehicle[];
   readonly onClose: () => void;
   readonly onSaved: (target: EditTarget) => void;
   readonly onExpenseUpdated?: (expense: Expense) => void;
@@ -31,6 +33,7 @@ interface EditEntrySheetProps {
  */
 export function EditEntrySheet({
   target,
+  vehicles,
   onClose,
   onSaved,
   onExpenseUpdated,
@@ -58,6 +61,7 @@ export function EditEntrySheet({
   const [receiptBusy, setReceiptBusy] = useState(false);
 
   const [notes, setNotes] = useState('');
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const receiptInputRef = useRef<HTMLInputElement | null>(null);
@@ -89,6 +93,7 @@ export function EditEntrySheet({
           : [],
       );
       setNotes(shift.notes);
+      setVehicleId(shift.vehicleId ?? null);
     } else {
       const { expense } = target;
       setExpenseDate(expense.expenseDate);
@@ -101,6 +106,7 @@ export function EditEntrySheet({
       setIsFullTank(expense.isFullTank !== false);
       setReceipt(expense.receipt);
       setNotes(expense.notes);
+      setVehicleId(expense.vehicleId ?? null);
     }
   }, [target]);
 
@@ -194,6 +200,7 @@ export function EditEntrySheet({
         tipsCents: pay.tipsCents,
         stopsCount,
         ...(pay.splits ? { splits: pay.splits } : { splits: [] }),
+        vehicleId,
         notes: notes.trim() || undefined,
         ...(editTimestamps
           ? { startedAt: editTimestamps.startedAt, endedAt: editTimestamps.endedAt }
@@ -226,7 +233,10 @@ export function EditEntrySheet({
 
     setSaving(true);
     try {
-      const res = await api.updateExpense(expenseTarget.expense.id, validated.payload);
+      const res = await api.updateExpense(expenseTarget.expense.id, {
+        ...validated.payload,
+        vehicleId: category === 'non_car' ? null : vehicleId,
+      });
       onSaved({ kind: 'expense', expense: res.expense });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update expense.');
@@ -320,6 +330,16 @@ export function EditEntrySheet({
                 onRemove={handleRemoveReceipt}
               />
             </>
+          )}
+
+          {(target.kind === 'shift' || category !== 'non_car') && (
+            <VehiclePickerField
+              id="edit-entry-vehicle"
+              vehicles={vehicles}
+              value={vehicleId}
+              allowNone
+              onChange={setVehicleId}
+            />
           )}
 
           <div className="field">

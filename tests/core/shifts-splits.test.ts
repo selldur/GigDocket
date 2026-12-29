@@ -23,7 +23,7 @@ describe('SQLite v8: shift stops, multi-app splits, and weekStartDay', () => {
       const versionRow = db
         .prepare('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations')
         .get() as { v: number };
-      expect(versionRow.v).toBe(8);
+      expect(versionRow.v).toBe(9);
       const logger = createLogger({ level: 'error' });
       const auth = createAuthService(db, { bootstrapToken: 'tok-v8', logger });
       const user = await auth.bootstrapAdmin({

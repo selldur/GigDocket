@@ -89,6 +89,7 @@ export interface Shift {
   readonly tipsCents: number;
   readonly stopsCount: number | null;
   readonly splits?: readonly ShiftSplit[];
+  readonly vehicleId?: string | null;
   readonly notes: string;
   readonly startedAt: string | null;
   readonly endedAt: string | null;
@@ -102,6 +103,7 @@ export interface ShiftListFilter {
   readonly fromDate?: string;
   readonly toDate?: string;
   readonly platform?: string;
+  readonly vehicleId?: string | null;
   readonly query?: string;
   readonly limit?: number;
   readonly offset?: number;
@@ -112,6 +114,7 @@ export interface ExpenseListFilter {
   readonly fromDate?: string;
   readonly toDate?: string;
   readonly category?: ExpenseCategory;
+  readonly vehicleId?: string | null;
   readonly query?: string;
   readonly limit?: number;
   readonly offset?: number;
@@ -158,6 +161,7 @@ export interface NewShiftInput {
   readonly tipsCents?: number;
   readonly stopsCount?: number | null;
   readonly splits?: readonly ShiftSplitInput[];
+  readonly vehicleId?: string | null;
   readonly notes?: string;
   readonly startedAt?: string;
   readonly endedAt?: string;
@@ -168,6 +172,7 @@ export interface ActiveShift {
   readonly id: string;
   readonly userId: string;
   readonly startOdometer: number | null;
+  readonly vehicleId?: string | null;
   readonly startedAt: string;
   readonly notes: string;
   readonly createdAt: string;
@@ -177,6 +182,7 @@ export interface ActiveShift {
 /** Validated input for starting a live shift. */
 export interface StartShiftInput {
   readonly startOdometer?: number | null;
+  readonly vehicleId?: string | null;
   readonly startedAt?: string;
   readonly notes?: string;
 }
@@ -194,6 +200,7 @@ export interface EndShiftInput {
   readonly tipsCents?: number;
   readonly stopsCount?: number | null;
   readonly splits?: readonly ShiftSplitInput[];
+  readonly vehicleId?: string | null;
   readonly notes?: string;
   readonly endedAt?: string;
   readonly shiftDate?: string;
@@ -233,6 +240,7 @@ export interface Expense {
   readonly odometer: number | null;
   readonly fuelGallons: number | null;
   readonly isFullTank: boolean | null;
+  readonly vehicleId?: string | null;
   readonly notes: string;
   readonly receipt: ReceiptMetadata | null;
   readonly createdAt: string;
@@ -249,6 +257,7 @@ export interface NewExpenseInput {
   readonly odometer?: number | null;
   readonly fuelGallons?: number | null;
   readonly isFullTank?: boolean | null;
+  readonly vehicleId?: string | null;
   readonly notes?: string;
 }
 
@@ -397,6 +406,10 @@ export interface DiagnosticsSnapshot {
   readonly scrubCounts: ScrubCounts;
   readonly recentLogs: readonly string[];
   readonly lastCrashLog: string | null;
+  readonly schemaVersion?: number | null;
+  readonly quickCheck?: 'ok' | 'error' | 'unavailable';
+  readonly corruptFileCount?: number;
+  readonly recentLogFileTail?: readonly string[];
 }
 
 /** Input parameters for building a read-only diagnostics snapshot. */
@@ -405,6 +418,10 @@ export interface SnapshotInput {
   readonly uptimeSeconds: number;
   readonly dbStatus: 'ok' | 'recovered' | 'error';
   readonly lastCrashLog?: string | null;
+  readonly schemaVersion?: number | null;
+  readonly quickCheck?: 'ok' | 'error' | 'unavailable';
+  readonly corruptFileCount?: number;
+  readonly recentLogFileTail?: readonly string[];
 }
 
 /** Structured logger interface with bounded ring buffer and diagnostics snapshot. */

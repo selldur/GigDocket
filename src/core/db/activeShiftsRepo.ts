@@ -19,6 +19,7 @@ import {
   normalizeShiftSplitsInput,
   replaceShiftSplits,
 } from './shiftSplitsRepo.js';
+import { assertOwnedVehicleId } from './vehiclesRepo.js';
 
 /** Returns the currently active live shift for `userId`, or null if none exists. */
 export function getActiveShift(
@@ -27,7 +28,7 @@ export function getActiveShift(
 ): ActiveShift | null {
   const row = db
     .prepare(
-      `SELECT id, user_id, start_odometer, started_at, notes, created_at, updated_at
+      `SELECT id, user_id, start_odometer, vehicle_id, started_at, notes, created_at, updated_at
        FROM active_shifts
        WHERE user_id = ?`,
     )
@@ -48,7 +49,7 @@ export function startActiveShift(
   const startOdometer = parsed.startOdometer ?? null;
   const notes = parsed.notes ?? '';
 
-  withTransaction(db, () => {
+  const vehicleId = withTransaction(db, () => {
     const existing = db
       .prepare('SELECT id FROM active_shifts WHERE user_id = ?')
       .get(userId);
@@ -56,17 +57,22 @@ export function startActiveShift(
       throw new Error('An active shift is already in progress');
     }
 
+    const verifiedVehicleId = assertOwnedVehicleId(db, userId, parsed.vehicleId);
+
     db.prepare(
       `INSERT INTO active_shifts (
-        id, user_id, start_odometer, started_at, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, userId, startOdometer, startedAt, notes, now, now);
+        id, user_id, start_odometer, vehicle_id, started_at, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, userId, startOdometer, verifiedVehicleId, startedAt, notes, now, now);
+
+    return verifiedVehicleId;
   });
 
   return {
     id,
     userId,
     startOdometer,
+    vehicleId,
     startedAt,
     notes,
     createdAt: now,
@@ -117,7 +123,7 @@ export function endActiveShift(
   return withTransaction<Shift>(db, () => {
     const row = db
       .prepare(
-        `SELECT id, user_id, start_odometer, started_at, notes, created_at, updated_at
+        `SELECT id, user_id, start_odometer, vehicle_id, started_at, notes, created_at, updated_at
          FROM active_shifts
          WHERE user_id = ?`,
       )
@@ -146,13 +152,16 @@ export function endActiveShift(
     );
     const stopsCount = parsed.stopsCount ?? null;
     const notes = parsed.notes !== undefined ? parsed.notes : active.notes;
+    const rawVehicleId =
+      parsed.vehicleId !== undefined ? parsed.vehicleId : (active.vehicleId ?? null);
+    const vehicleId = assertOwnedVehicleId(db, userId, rawVehicleId);
 
     db.prepare(
       `INSERT INTO shifts (
         id, user_id, shift_date, platform, start_odometer, end_odometer,
-        gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+        gross_cents, tips_cents, stops_count, vehicle_id, notes, started_at, ended_at, duration_minutes,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       shiftId,
       userId,
@@ -163,6 +172,7 @@ export function endActiveShift(
       normalized.grossCents,
       normalized.tipsCents,
       stopsCount,
+      vehicleId,
       notes,
       active.startedAt,
       endedAt,
@@ -195,6 +205,7 @@ export function endActiveShift(
       tipsCents: normalized.tipsCents,
       stopsCount,
       ...(createdSplits.length > 0 ? { splits: createdSplits } : {}),
+      vehicleId,
       notes,
       startedAt: active.startedAt,
       endedAt,

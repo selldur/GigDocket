@@ -1,9 +1,16 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { PublicUser } from '../api/types.js';
+import type {
+  NewVehicleInput,
+  PublicUser,
+  UpdateVehicleInput,
+  Vehicle,
+} from '../api/types.js';
+import { AdminBackupSection } from './AdminBackupSection.js';
 import { AdminInvitesSection } from './AdminInvitesSection.js';
 import { BottomSheet } from './BottomSheet.js';
 import { CloseIcon } from './Icons.js';
+import { VehiclesSection } from './VehiclesSection.js';
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -12,6 +19,8 @@ interface AccountSheetProps {
   readonly user: PublicUser;
   readonly activeSessionCount: number;
   readonly offlineQueueCount: number;
+  readonly vehicles: readonly Vehicle[];
+  readonly onVehiclesChanged: () => Promise<void>;
   readonly onClose: () => void;
   readonly onToast: (message: string) => void;
   readonly onSignedOutAll: () => void;
@@ -26,6 +35,8 @@ export function AccountSheet({
   user,
   activeSessionCount,
   offlineQueueCount,
+  vehicles,
+  onVehiclesChanged,
   onClose,
   onToast,
   onSignedOutAll,
@@ -235,8 +246,28 @@ export function AccountSheet({
         )}
       </section>
 
+      <VehiclesSection
+        vehicles={vehicles}
+        onCreate={async (input: NewVehicleInput) => {
+          await api.createVehicle(input);
+          await onVehiclesChanged();
+        }}
+        onUpdate={async (vehicleId: string, input: UpdateVehicleInput) => {
+          await api.updateVehicle(vehicleId, input);
+          await onVehiclesChanged();
+        }}
+        onDelete={async (vehicleId: string) => {
+          await api.deleteVehicle(vehicleId);
+          await onVehiclesChanged();
+        }}
+        onToast={onToast}
+      />
+
       {user.role === 'admin' && (
-        <AdminInvitesSection open={open} onToast={onToast} />
+        <>
+          <AdminBackupSection onToast={onToast} />
+          <AdminInvitesSection open={open} onToast={onToast} />
+        </>
       )}
     </BottomSheet>
   );

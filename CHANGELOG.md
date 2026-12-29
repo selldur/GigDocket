@@ -5,6 +5,13 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-12-29
+
+### Added
+- **One-Tap Admin SQLite Snapshot Backup (`VACUUM INTO`):** Added authenticated admin `GET /api/admin/backup` creating a WAL-safe SQLite snapshot via `VACUUM INTO ?`, verifying `PRAGMA quick_check`, returning `X-Backup-Bytes` and `X-Backup-Sha256` headers from a single read pass, guaranteeing temp/sidecar cleanup, and surfacing a one-tap **Account → Database Backup (Admin)** download card.
+- **Enriched Diagnostics & Offline `DiagnosticsSheet`:** Added `schemaVersion`, `quickCheck`, `corruptFileCount`, and a bounded 32 KiB scrubbed `recentLogFileTail` to `GET /diag` and read-only `--diagnostics` (`--env-file-if-exists=.env` in `diag:prod`). Upgraded `DiagnosticsSheet` with local device/offline state (network, sync queue count, service worker state), dead-zone offline JSON bundle copy/download, a non-destructive selectable clipboard fallback, and a one-shot launch toast if `dbStatus === 'recovered'` or `lastCrashLog` is present.
+- **Optional Multi-Vehicle Support (SQLite `v9`, Zero-Tap Default):** Added `vehicles` table and nullable `vehicle_id` (`ON DELETE SET NULL`) on `shifts`, `active_shifts`, and `expenses`, user-scoped `/api/vehicles` CRUD with `assertOwnedVehicleId` ownership checks, **Account → Vehicles** management, conditional vehicle pickers/labels that stay hidden until `>= 2` active vehicles exist, and isolated per-vehicle MPG anchor chains.
+
 ## [0.3.0] - 2026-12-29
 
 ### Added

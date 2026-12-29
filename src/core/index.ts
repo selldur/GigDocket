@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './vehicleTypes.js';
 export * from './categories.js';
 export * from './validation.js';
 export * from './summary.js';
@@ -8,8 +9,11 @@ export * from './insights.js';
 export * from './diagnostics/scrub.js';
 export * from './diagnostics/logger.js';
 export * from './diagnostics/crashLog.js';
+export * from './diagnostics/health.js';
 export * from './db/schema.js';
 export * from './db/client.js';
+export * from './db/backup.js';
+export * from './db/vehiclesRepo.js';
 export type { ListFilterOptions } from './db/rowMappers.js';
 export * from './db/shiftsRepo.js';
 export * from './db/shiftSplitsRepo.js';

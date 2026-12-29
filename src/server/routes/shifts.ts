@@ -37,6 +37,7 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
       c.req.query('q'),
       c.req.query('limit'),
       c.req.query('offset'),
+      c.req.query('vehicleId'),
     );
     if (!query.ok) {
       return c.json({ error: 'VALIDATION_ERROR', message: query.message }, 400);
@@ -54,8 +55,15 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
     const body = await parseJsonBody(c, newShiftSchema, 'Invalid shift payload');
     if (!body.ok) return body.response;
 
-    const shift = createShift(deps.db, session.user.id, body.data);
-    return c.json({ shift }, 201);
+    try {
+      const shift = createShift(deps.db, session.user.id, body.data);
+      return c.json({ shift }, 201);
+    } catch (err) {
+      if (isVehicleNotFoundError(err)) {
+        return c.json({ error: 'VALIDATION_ERROR', message: 'Vehicle not found' }, 400);
+      }
+      throw err;
+    }
   });
 
   // Static `/shifts/active` routes must stay registered before `/shifts/:id`.
@@ -87,6 +95,9 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
         err instanceof Error ? err.message : 'An active shift is already in progress';
       if (message.includes('already in progress')) {
         return c.json({ error: 'CONFLICT', message }, 409);
+      }
+      if (isVehicleNotFoundError(err)) {
+        return c.json({ error: 'VALIDATION_ERROR', message: 'Vehicle not found' }, 400);
       }
       throw err;
     }
@@ -138,6 +149,9 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
       if (message.includes('odometer') || message.includes('timestamp')) {
         return c.json({ error: 'VALIDATION_ERROR', message }, 400);
       }
+      if (isVehicleNotFoundError(err)) {
+        return c.json({ error: 'VALIDATION_ERROR', message: 'Vehicle not found' }, 400);
+      }
       throw err;
     }
   });
@@ -162,11 +176,18 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
     const body = await parseJsonBody(c, newShiftSchema, 'Invalid shift payload');
     if (!body.ok) return body.response;
 
-    const shift = updateShift(deps.db, session.user.id, c.req.param('id'), body.data);
-    if (!shift) {
-      return c.json({ error: 'NOT_FOUND', message: 'Shift not found' }, 404);
+    try {
+      const shift = updateShift(deps.db, session.user.id, c.req.param('id'), body.data);
+      if (!shift) {
+        return c.json({ error: 'NOT_FOUND', message: 'Shift not found' }, 404);
+      }
+      return c.json({ shift });
+    } catch (err) {
+      if (isVehicleNotFoundError(err)) {
+        return c.json({ error: 'VALIDATION_ERROR', message: 'Vehicle not found' }, 400);
+      }
+      throw err;
     }
-    return c.json({ shift });
   });
 
   routes.delete('/shifts/:id', (c) => {
@@ -186,4 +207,8 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
 
 function nowIso(deps: ServerDependencies): string {
   return (deps.now ? deps.now() : new Date()).toISOString();
+}
+
+function isVehicleNotFoundError(err: unknown): boolean {
+  return err instanceof Error && err.message === 'Vehicle not found';
 }

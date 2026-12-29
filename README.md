@@ -26,9 +26,9 @@
 ## ✨ Highlights
 
 - **Clean Native iOS PWA** — Apple Health / Wallet-inspired grouped canvas (`#F2F2F7` light / `#000000` OLED dark), Floating Pill Tab Bar, Live Shift Dynamic Pill banner, true iOS Bottom Sheets, and tabular numerals.
-- **Full Driver Ledger & Offline Sync** — Live Shift timer + Missed Log (always-blank odometer on entry), optional multi-app shift pay splits and stops count, custom work-week (`Mon–Sun` / `Sun–Sat`), fuel MPG with full/partial & same-odo top-offs, compressed receipts, earnings goals, inline SVG trends, IRS estimate, Schedule C CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
+- **Full Driver Ledger & Offline Sync** — Live Shift timer + Missed Log (always-blank odometer on entry), optional multi-app shift pay splits, stops count, and zero-tap-default multi-vehicle tracking (hidden until a 2nd car is added), custom work-week (`Mon–Sun` / `Sun–Sat`), fuel MPG with full/partial, same-odo top-offs & per-vehicle isolation, compressed receipts, earnings goals, inline SVG trends, IRS estimate, Schedule C CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
 - **Closed Invite-Only Security** — Server-side SQLite sessions (`node:sqlite`), `scrypt` password hashing, IP + account login rate limiting, and strict `APP_ORIGIN` CSRF checks.
-- **Privacy-First** — Zero telemetry, single SQLite file, and Zero-Leak scrubbed diagnostics via `/diag` and `--diagnostics`.
+- **Self-Host Sovereignty & Privacy** — Zero telemetry, single SQLite file, one-tap admin `VACUUM INTO` snapshot backups with SHA-256 verification, and Zero-Leak scrubbed diagnostics via `/diag` and `--diagnostics`.
 
 ---
 
@@ -67,7 +67,10 @@ gigdocket.example.com {
 > For quick local HTTP testing without a proxy, set `APP_ORIGIN=http://localhost:3000` and `COOKIE_SECURE=false` in `.env`.
 
 ### Backup & Restore
-The `gigdocket_data` volume stores **both** `gigdocket.db` (SQLite WAL mode) **and** uploaded receipt photos under `/data/receipts/`. The in-app **Tax Packet (.zip)** is for bookkeeping only — to take a full instance backup, briefly stop the container so WAL transactions flush cleanly:
+The `gigdocket_data` volume stores **both** `gigdocket.db` (SQLite WAL mode) **and** uploaded receipt photos under `/data/receipts/`. The in-app **Tax Packet (.zip)** is for bookkeeping only:
+
+- **One-Tap Live Database Snapshot (Admin):** Open **Account → Database Backup (Admin) → Download SQLite Backup** to download a live, integrity-checked (`PRAGMA quick_check`) SQLite snapshot (`VACUUM INTO`) with SHA-256 header. To restore: stop the container, replace `gigdocket.db`, delete stale `-wal`/`-shm` files, and restart.
+- **Full Instance Backup (DB + Receipts):** Briefly stop the container so WAL transactions flush cleanly and archive the entire volume (including `/data/receipts/`):
 
 ```bash
 podman compose down
@@ -92,9 +95,9 @@ podman compose up -d
 ## 🩺 Diagnostics & Bug Reports
 
 Hit a bug? Export a **read-only, privacy-scrubbed diagnostics report** (never collects personal content, and automatically redacts hostnames, usernames, home paths, IPs/MACs, emails, hardware serials, and tokens/secrets):
-- **In-App (`Ctrl+Shift+L`):** Open the **Diagnostics** bottom sheet → tap **Copy Report**
+- **In-App (`Ctrl+Shift+L`):** Open the **Diagnostics** bottom sheet → tap **Copy Diagnostics** or **Save JSON** (works offline with local queue/network status)
 - **HTTP Endpoint:** Authenticated read-only `GET /diag`
-- **CLI / Container:** `pnpm diag` (dev), `pnpm diag:prod` (`node dist/server/server/index.js --diagnostics`), or inside Docker/Podman: `podman compose exec gigdocket node dist/server/server/index.js --diagnostics`
+- **CLI / Container:** `pnpm diag` (dev), `pnpm diag:prod` (`node --env-file-if-exists=.env dist/server/server/index.js --diagnostics`), or inside Docker/Podman: `podman compose exec gigdocket node --env-file-if-exists=.env dist/server/server/index.js --diagnostics`
 
 Paste or attach the scrubbed report when opening a [GitHub Issue](https://github.com/selldur/GigDocket/issues).
 

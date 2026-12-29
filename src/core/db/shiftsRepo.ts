@@ -13,6 +13,7 @@ import {
   normalizeShiftSplitsInput,
   replaceShiftSplits,
 } from './shiftSplitsRepo.js';
+import { assertOwnedVehicleId } from './vehiclesRepo.js';
 
 /** Validates and inserts a shift owned by `userId`. */
 export function createShift(
@@ -38,13 +39,14 @@ export function createShift(
       ? computeDurationMinutes(startedAt, endedAt)
       : null;
 
-  const createdSplits = withTransaction(db, () => {
+  const result = withTransaction(db, () => {
+    const vehicleId = assertOwnedVehicleId(db, userId, parsed.vehicleId);
     db.prepare(
       `INSERT INTO shifts (
         id, user_id, shift_date, platform, start_odometer, end_odometer,
-        gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+        gross_cents, tips_cents, stops_count, vehicle_id, notes, started_at, ended_at, duration_minutes,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       id,
       userId,
@@ -55,6 +57,7 @@ export function createShift(
       normalized.grossCents,
       normalized.tipsCents,
       stopsCount,
+      vehicleId,
       notes,
       startedAt,
       endedAt,
@@ -62,7 +65,8 @@ export function createShift(
       now,
       now,
     );
-    return replaceShiftSplits(db, userId, id, normalized.splits, now);
+    const createdSplits = replaceShiftSplits(db, userId, id, normalized.splits, now);
+    return { vehicleId, createdSplits };
   });
 
   return {
@@ -75,7 +79,8 @@ export function createShift(
     grossCents: normalized.grossCents,
     tipsCents: normalized.tipsCents,
     stopsCount,
-    ...(createdSplits.length > 0 ? { splits: createdSplits } : {}),
+    ...(result.createdSplits.length > 0 ? { splits: result.createdSplits } : {}),
+    vehicleId: result.vehicleId,
     notes,
     startedAt,
     endedAt,
@@ -99,7 +104,7 @@ export function listShifts(
 
   const sql = `
     SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
-           gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+           gross_cents, tips_cents, stops_count, vehicle_id, notes, started_at, ended_at, duration_minutes,
            created_at, updated_at
     FROM shifts
     WHERE ${whereSql}
@@ -135,11 +140,12 @@ export function updateShift(
       : null;
 
   return withTransaction<Shift | null>(db, () => {
+    const vehicleId = assertOwnedVehicleId(db, userId, parsed.vehicleId);
     const result = db
       .prepare(
         `UPDATE shifts
          SET shift_date = ?, platform = ?, start_odometer = ?, end_odometer = ?,
-             gross_cents = ?, tips_cents = ?, stops_count = ?, notes = ?,
+             gross_cents = ?, tips_cents = ?, stops_count = ?, vehicle_id = ?, notes = ?,
              started_at = ?, ended_at = ?, duration_minutes = ?, updated_at = ?
          WHERE id = ? AND user_id = ?`,
       )
@@ -151,6 +157,7 @@ export function updateShift(
         normalized.grossCents,
         normalized.tipsCents,
         stopsCount,
+        vehicleId,
         notes,
         startedAt,
         endedAt,
@@ -175,7 +182,7 @@ export function updateShift(
     const row = db
       .prepare(
         `SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
-                gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+                gross_cents, tips_cents, stops_count, vehicle_id, notes, started_at, ended_at, duration_minutes,
                 created_at, updated_at
          FROM shifts
          WHERE id = ? AND user_id = ?`,

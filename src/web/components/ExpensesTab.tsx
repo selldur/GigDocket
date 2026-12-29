@@ -8,6 +8,7 @@ import type {
   ExpenseCategory,
   FuelFillupInterval,
   ToastPayload,
+  Vehicle,
 } from '../api/types.js';
 import { EXPENSE_CATEGORY_LABELS } from '../utils/format.js';
 import { loadCachedPreferences } from '../utils/goalPreferences.js';
@@ -23,6 +24,7 @@ interface ExpensesTabProps {
   readonly userId: string;
   readonly refreshToken: number;
   readonly activeShift: ActiveShift | null;
+  readonly vehicles: readonly Vehicle[];
   readonly onGoToShifts: () => void;
   readonly onChanged: (payload: string | ToastPayload) => void;
   readonly onQueuedOffline: (message: string) => Promise<void>;
@@ -34,6 +36,7 @@ export function ExpensesTab({
   userId,
   refreshToken,
   activeShift,
+  vehicles,
   onGoToShifts,
   onChanged,
   onQueuedOffline,
@@ -210,6 +213,7 @@ export function ExpensesTab({
 
       <ExpenseLogForm
         userId={userId}
+        vehicles={vehicles}
         storeSuggestions={knownStores}
         locationSuggestions={knownLocations}
         onSaved={async (message) => {
@@ -221,6 +225,7 @@ export function ExpensesTab({
 
       <ExpenseHistoryList
         expenses={expenses}
+        vehicles={vehicles}
         fuelIntervals={fuelIntervals}
         totalCount={totalCount}
         filteredTotalCents={filteredTotalCents}
@@ -256,6 +261,7 @@ export function ExpensesTab({
 
       <EditEntrySheet
         target={editing}
+        vehicles={vehicles}
         onClose={() => setEditing(null)}
         onExpenseUpdated={(updatedExpense) => {
           setExpenses((prev) =>

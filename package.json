@@ -1,6 +1,6 @@
 {
   "name": "gigdocket",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-only",
@@ -13,7 +13,7 @@
     "dev:server": "tsx src/server/index.ts",
     "dev:web": "vite",
     "diag": "tsx src/server/index.ts --diagnostics",
-    "diag:prod": "node dist/server/server/index.js --diagnostics",
+    "diag:prod": "node --env-file-if-exists=.env dist/server/server/index.js --diagnostics",
     "typecheck": "tsc --noEmit -p tsconfig.server.json && tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:watch": "vitest",

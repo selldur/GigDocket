@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { serve } from '@hono/node-server';
+import { collectDbDiagnosticsHealth } from '../core/diagnostics/health.js';
 import {
   closeDatabase,
   createAuthService,
@@ -49,12 +50,22 @@ function runDiagnosticsCli(): void {
   });
 
   const dbExists = dbPath !== ':memory:' && fs.existsSync(dbPath);
+  const logFilePath =
+    dbPath !== ':memory:'
+      ? path.join(path.dirname(dbPath), 'gigdocket.log')
+      : undefined;
+  const hostnames = originHost ? [originHost] : undefined;
   const lastCrashLog = readLastCrashLogSync(
     resolveCrashLogPath(dbPath),
-    { extraSecrets, hostnames: originHost ? [originHost] : undefined },
+    { extraSecrets, hostnames },
     CRASH_READ_MAX_BYTES,
   );
   const hasLastCrashLog = lastCrashLog !== null;
+  const health = collectDbDiagnosticsHealth({
+    dbPath,
+    logFilePath,
+    scrubOptions: { extraSecrets, hostnames },
+  });
 
   if (configStatus === 'invalid') {
     logger.warn(
@@ -72,6 +83,10 @@ function runDiagnosticsCli(): void {
     uptimeSeconds: process.uptime(),
     dbStatus: dbExists ? 'ok' : 'error',
     lastCrashLog,
+    schemaVersion: health.schemaVersion,
+    quickCheck: health.quickCheck,
+    corruptFileCount: health.corruptFileCount,
+    recentLogFileTail: health.recentLogFileTail,
   });
 
   process.stdout.write(
