@@ -65,7 +65,7 @@ export function TodaySecondaryTools({
   return (
     <section aria-label="Tools & Settings">
       <h2 className="section-title">Tools</h2>
-      <div className="list-group">
+      <div className="tools-stack">
         <CollapsibleRow
           title="Earnings Goals"
           subtitle={buildEarningsGoalSummary(preferences)}
@@ -109,7 +109,7 @@ export function TodaySecondaryTools({
               style={{
                 marginTop: 10,
                 paddingTop: 10,
-                borderTop: '1px solid var(--border-subtle)',
+                borderTop: 'var(--hairline-width) solid var(--hairline)',
               }}
             >
               <label className="row-sub" htmlFor="irs-rate-input">
