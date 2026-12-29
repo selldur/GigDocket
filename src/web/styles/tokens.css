@@ -1,0 +1,68 @@
+:root {
+  color-scheme: light dark;
+
+  /* Clean Native iOS light surfaces */
+  --bg: #f2f2f7;
+  --surface: #ffffff;
+  --surface-2: #f2f2f7;
+  --surface-elevated: #ffffff;
+  --hairline: rgba(60, 60, 67, 0.22);
+  --hairline-width: 0.5px;
+
+  /* Semantic accents */
+  --accent: #007aff;
+  --accent-soft: rgba(0, 122, 255, 0.12);
+  --positive: #34c759;
+  --positive-soft: rgba(52, 199, 89, 0.14);
+  --warning: #ff9500;
+  --warning-soft: rgba(255, 149, 0, 0.14);
+  --danger: #ff3b30;
+  --danger-soft: rgba(255, 59, 48, 0.12);
+
+  /* Typography */
+  --text: #000000;
+  --text-muted: rgba(60, 60, 67, 0.68);
+  --text-on-accent: #ffffff;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  /* Geometry & shadows */
+  --radius-card: 16px;
+  --radius-control: 12px;
+  --radius-pill: 999px;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --shadow-float: 0 10px 30px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
+  --glass-bg: rgba(255, 255, 255, 0.82);
+
+  /* Safe-area spacing */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --tab-bar-clearance: calc(96px + var(--safe-bottom));
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --surface-elevated: #1c1c1e;
+    --hairline: rgba(84, 84, 88, 0.55);
+
+    --accent: #0a84ff;
+    --accent-soft: rgba(10, 132, 255, 0.2);
+    --positive: #30d158;
+    --positive-soft: rgba(48, 209, 88, 0.18);
+    --warning: #ff9f0a;
+    --warning-soft: rgba(255, 159, 10, 0.18);
+    --danger: #ff453a;
+    --danger-soft: rgba(255, 69, 58, 0.18);
+
+    --text: #ffffff;
+    --text-muted: rgba(235, 235, 245, 0.62);
+    --shadow-card: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+    --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55),
+      0 0 0 0.5px rgba(255, 255, 255, 0.12);
+    --glass-bg: rgba(28, 28, 30, 0.82);
+  }
+}

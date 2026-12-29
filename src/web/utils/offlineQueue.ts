@@ -1,0 +1,254 @@
+import { ApiError } from '../api/client.js';
+import type {
+  ActiveShift,
+  EndShiftPayload,
+  NewExpensePayload,
+  NewShiftPayload,
+  PublicUser,
+  StartShiftPayload,
+} from '../api/types.js';
+
+/** IndexedDB database metadata — exact legacy `gigdocket_offline_v1` schema. */
+export const OFFLINE_DB_NAME = 'gigdocket_offline_v1';
+export const OFFLINE_DB_VERSION = 1;
+export const OFFLINE_STORE_NAME = 'queue';
+export const OFFLINE_USER_INDEX = 'by_user';
+export const OFFLINE_SHIFT_ID_PREFIX = 'offline-start-';
+
+const USER_HINT_KEY = 'gigdocket_offline_user_hint_v1';
+
+interface BaseQueueItem {
+  readonly id: string;
+  readonly userId: string;
+  readonly createdAt: number;
+  readonly lastError: string | null;
+}
+
+export interface OfflineCreateShiftItem extends BaseQueueItem {
+  readonly kind: 'create_shift';
+  readonly payload: NewShiftPayload;
+}
+
+export interface OfflineCreateExpenseItem extends BaseQueueItem {
+  readonly kind: 'create_expense';
+  readonly payload: NewExpensePayload;
+  readonly receiptBlob?: Blob;
+  readonly receiptName?: string;
+  readonly syncedExpenseId?: string;
+}
+
+export interface OfflineStartShiftItem extends BaseQueueItem {
+  readonly kind: 'start_shift';
+  readonly payload: StartShiftPayload;
+}
+
+export interface OfflineEndShiftItem extends BaseQueueItem {
+  readonly kind: 'end_shift';
+  readonly activeShiftId: string;
+  readonly payload: EndShiftPayload;
+}
+
+/** Discriminated union of all offline mutations persisted in IndexedDB. */
+export type OfflineQueueItem =
+  | OfflineCreateShiftItem
+  | OfflineCreateExpenseItem
+  | OfflineStartShiftItem
+  | OfflineEndShiftItem;
+
+/** Storage interface implemented by the IndexedDB queue adapter. */
+export interface OfflineQueueStorage {
+  put(item: OfflineQueueItem): Promise<void>;
+  list(userId: string): Promise<OfflineQueueItem[]>;
+  remove(id: string): Promise<void>;
+}
+
+/** Generate a unique client-side offline queue item identifier. */
+export function generateOfflineId(prefix = 'offline-'): string {
+  const rand =
+    typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      ? crypto.randomUUID().slice(0, 8)
+      : Math.random().toString(36).slice(2, 10);
+  return `${prefix}${Date.now()}-${rand}`;
+}
+
+/** Return true if an active shift ID represents a locally queued offline start. */
+export function isLocalOfflineShiftId(id: string): boolean {
+  return id.startsWith(OFFLINE_SHIFT_ID_PREFIX);
+}
+
+/** Return true if a fetch error is a transient network outage safe to queue offline. */
+export function isNetworkError(err: unknown): boolean {
+  if (err instanceof ApiError) return false;
+  if (err instanceof TypeError) return true;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return true;
+  return false;
+}
+
+/**
+ * Derive the effective active shift by overlaying queued offline `start_shift`
+ * and `end_shift` items on top of the last known server active shift.
+ */
+export function deriveEffectiveActiveShift(
+  serverActiveShift: ActiveShift | null,
+  queue: readonly OfflineQueueItem[],
+  userId: string,
+): ActiveShift | null {
+  const localStart = queue.find(
+    (item): item is OfflineStartShiftItem =>
+      item.userId === userId && item.kind === 'start_shift',
+  );
+  if (localStart) {
+    const startedAt =
+      localStart.payload.startedAt ?? new Date(localStart.createdAt).toISOString();
+    return {
+      id: localStart.id,
+      userId,
+      startOdometer: localStart.payload.startOdometer,
+      startedAt,
+      notes: localStart.payload.notes ?? '',
+      createdAt: startedAt,
+      updatedAt: startedAt,
+    };
+  }
+
+  if (serverActiveShift) {
+    const hasQueuedEnd = queue.some(
+      (item) =>
+        item.userId === userId &&
+        item.kind === 'end_shift' &&
+        item.activeShiftId === serverActiveShift.id,
+    );
+    if (hasQueuedEnd) {
+      return null;
+    }
+  }
+
+  return serverActiveShift;
+}
+
+/** Open the `gigdocket_offline_v1` IndexedDB database (v1, store `queue`, index `by_user`). */
+export function openOfflineDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') {
+      reject(new Error('IndexedDB is not available in this environment.'));
+      return;
+    }
+    const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+        const store = db.createObjectStore(OFFLINE_STORE_NAME, { keyPath: 'id' });
+        store.createIndex(OFFLINE_USER_INDEX, 'userId', { unique: false });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error('Failed to open offline queue database.'));
+  });
+}
+
+/** Default IndexedDB-backed offline queue storage adapter. */
+export const defaultOfflineQueueStorage: OfflineQueueStorage = {
+  async put(item: OfflineQueueItem): Promise<void> {
+    const db = await openOfflineDb();
+    try {
+      await runTx(db, 'readwrite', (store) => store.put(item));
+    } finally {
+      db.close();
+    }
+  },
+
+  async list(userId: string): Promise<OfflineQueueItem[]> {
+    const db = await openOfflineDb();
+    try {
+      return await new Promise<OfflineQueueItem[]>((resolve, reject) => {
+        const tx = db.transaction(OFFLINE_STORE_NAME, 'readonly');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        const index = store.index(OFFLINE_USER_INDEX);
+        const request = index.getAll(IDBKeyRange.only(userId));
+        request.onsuccess = () => {
+          const rows = Array.isArray(request.result)
+            ? (request.result as OfflineQueueItem[])
+            : [];
+          rows.sort((a, b) => a.createdAt - b.createdAt);
+          resolve(rows);
+        };
+        request.onerror = () =>
+          reject(request.error ?? new Error('Failed to list offline queue.'));
+      });
+    } finally {
+      db.close();
+    }
+  },
+
+  async remove(id: string): Promise<void> {
+    const db = await openOfflineDb();
+    try {
+      await runTx(db, 'readwrite', (store) => store.delete(id));
+    } finally {
+      db.close();
+    }
+  },
+};
+
+/** Persist a non-secret public user hint so cold offline launches stay usable. */
+export function saveOfflineUserHint(user: PublicUser): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.setItem(USER_HINT_KEY, JSON.stringify(user));
+  } catch {
+    // Ignore restricted storage errors.
+  }
+}
+
+/** Load the cached non-secret public user hint for offline cold launch fallback. */
+export function loadOfflineUserHint(): PublicUser | null {
+  try {
+    if (typeof window === 'undefined') return null;
+    const raw = window.localStorage.getItem(USER_HINT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PublicUser>;
+    if (
+      !parsed ||
+      typeof parsed.id !== 'string' ||
+      typeof parsed.username !== 'string' ||
+      (parsed.role !== 'admin' && parsed.role !== 'member') ||
+      typeof parsed.createdAt !== 'string'
+    ) {
+      return null;
+    }
+    return {
+      id: parsed.id,
+      username: parsed.username,
+      role: parsed.role,
+      createdAt: parsed.createdAt,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Clear the cached public user hint on sign-out. */
+export function clearOfflineUserHint(): void {
+  try {
+    if (typeof window === 'undefined') return;
+    window.localStorage.removeItem(USER_HINT_KEY);
+  } catch {
+    // Ignore restricted storage errors.
+  }
+}
+
+function runTx<T>(
+  db: IDBDatabase,
+  mode: IDBTransactionMode,
+  op: (store: IDBObjectStore) => IDBRequest<T>,
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(OFFLINE_STORE_NAME, mode);
+    const store = tx.objectStore(OFFLINE_STORE_NAME);
+    const request = op(store);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () =>
+      reject(request.error ?? new Error('IndexedDB transaction failed.'));
+  });
+}

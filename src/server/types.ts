@@ -1,0 +1,46 @@
+import type { DatabaseSync } from 'node:sqlite';
+import type {
+  AppConfig,
+  AppLogger,
+  AuthenticatedSession,
+  AuthService,
+} from '../core/index.js';
+
+/** Single-source application version reported by /healthz and /diag. */
+export const APP_VERSION = '0.1.0';
+export { SESSION_COOKIE_NAME } from '../core/index.js';
+
+/** Result of evaluating a rate-limit bucket. */
+export interface RateLimitDecision {
+  readonly allowed: boolean;
+  readonly retryAfterSeconds: number;
+  readonly remaining: number;
+}
+
+/** Bounded sliding-window rate limiter for login and password protection. */
+export interface LoginRateLimiter {
+  checkAndConsume(key: string, maxOverride?: number): RateLimitDecision;
+  reset(key: string): void;
+}
+
+/** Hono context environment bindings for GigDocket. */
+export interface AppEnv {
+  Variables: {
+    session: AuthenticatedSession | null;
+  };
+}
+
+/** Explicit dependencies injected into the Hono app factory. */
+export interface ServerDependencies {
+  readonly config: AppConfig;
+  readonly db: DatabaseSync;
+  readonly auth: AuthService;
+  readonly logger: AppLogger;
+  readonly dbStatus: 'ok' | 'recovered' | 'error';
+  readonly startedAtMs?: number;
+  readonly now?: () => Date;
+  readonly rateLimiter?: LoginRateLimiter;
+  readonly staticDir?: string;
+  readonly receiptRoot?: string;
+  readonly readLastCrashLog?: () => string | null;
+}

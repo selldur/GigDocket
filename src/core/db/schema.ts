@@ -1,0 +1,191 @@
+import type { DatabaseSync } from 'node:sqlite';
+
+interface Migration {
+  readonly version: number;
+  readonly up: (db: DatabaseSync) => void;
+}
+
+const MIGRATIONS: readonly Migration[] = [
+  {
+    version: 1,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS users (
+          id TEXT PRIMARY KEY,
+          username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+          password_hash TEXT NOT NULL,
+          role TEXT NOT NULL CHECK(role IN ('admin', 'member')),
+          created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS invites (
+          id TEXT PRIMARY KEY,
+          token_hash TEXT NOT NULL UNIQUE,
+          created_by TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          expires_at TEXT NOT NULL,
+          used_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+          used_at TEXT,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS sessions (
+          id_hash TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          created_at TEXT NOT NULL,
+          expires_at TEXT NOT NULL,
+          last_seen_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS shifts (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          shift_date TEXT NOT NULL,
+          platform TEXT NOT NULL,
+          start_odometer REAL NOT NULL CHECK(start_odometer >= 0),
+          end_odometer REAL NOT NULL CHECK(end_odometer > start_odometer),
+          gross_cents INTEGER NOT NULL CHECK(gross_cents >= 0),
+          tips_cents INTEGER NOT NULL DEFAULT 0 CHECK(tips_cents >= 0),
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS expenses (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          expense_date TEXT NOT NULL,
+          category TEXT NOT NULL,
+          amount_cents INTEGER NOT NULL CHECK(amount_cents > 0),
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_shifts_user_date
+          ON shifts(user_id, shift_date DESC, created_at DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_expenses_user_date
+          ON expenses(user_id, expense_date DESC, created_at DESC);
+
+        CREATE INDEX IF NOT EXISTS idx_sessions_user
+          ON sessions(user_id);
+
+        CREATE INDEX IF NOT EXISTS idx_sessions_expires
+          ON sessions(expires_at);
+      `);
+    },
+  },
+  {
+    version: 2,
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE shifts ADD COLUMN started_at TEXT;
+        ALTER TABLE shifts ADD COLUMN ended_at TEXT;
+        ALTER TABLE shifts ADD COLUMN duration_minutes INTEGER CHECK(duration_minutes IS NULL OR duration_minutes >= 0);
+
+        CREATE TABLE IF NOT EXISTS active_shifts (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+          start_odometer REAL NOT NULL CHECK(start_odometer >= 0),
+          started_at TEXT NOT NULL,
+          notes TEXT NOT NULL DEFAULT '',
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
+  {
+    version: 3,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS receipts (
+          id TEXT PRIMARY KEY,
+          expense_id TEXT NOT NULL UNIQUE REFERENCES expenses(id) ON DELETE CASCADE,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          mime_type TEXT NOT NULL CHECK(mime_type IN ('image/jpeg', 'image/png', 'image/webp')),
+          size_bytes INTEGER NOT NULL CHECK(size_bytes > 0),
+          storage_key TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_receipts_user
+          ON receipts(user_id);
+      `);
+    },
+  },
+  {
+    version: 4,
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE expenses ADD COLUMN store TEXT NOT NULL DEFAULT '';
+        ALTER TABLE expenses ADD COLUMN location TEXT NOT NULL DEFAULT '';
+        ALTER TABLE expenses ADD COLUMN odometer REAL CHECK(odometer IS NULL OR odometer >= 0);
+        ALTER TABLE expenses ADD COLUMN fuel_gallons REAL CHECK(fuel_gallons IS NULL OR fuel_gallons > 0);
+      `);
+    },
+  },
+  {
+    version: 5,
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE expenses ADD COLUMN is_full_tank INTEGER CHECK(is_full_tank IS NULL OR is_full_tank IN (0, 1));
+        UPDATE expenses SET is_full_tank = 1 WHERE category = 'fuel' AND is_full_tank IS NULL;
+      `);
+    },
+  },
+  {
+    version: 6,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS user_preferences (
+          user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+          goal_enabled INTEGER NOT NULL DEFAULT 0 CHECK(goal_enabled IN (0, 1)),
+          daily_goal_cents INTEGER CHECK(daily_goal_cents IS NULL OR daily_goal_cents >= 0),
+          weekly_goal_cents INTEGER CHECK(weekly_goal_cents IS NULL OR weekly_goal_cents >= 0),
+          goal_basis TEXT NOT NULL DEFAULT 'income' CHECK(goal_basis IN ('income', 'net')),
+          updated_at TEXT NOT NULL
+        );
+      `);
+    },
+  },
+];
+
+/**
+ * Applies any pending forward-only SQLite migrations and returns the resulting schema version.
+ */
+export function runMigrations(db: DatabaseSync): number {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS schema_migrations (
+      version INTEGER PRIMARY KEY,
+      applied_at TEXT NOT NULL
+    );
+  `);
+
+  const row = db
+    .prepare('SELECT COALESCE(MAX(version), 0) AS current_version FROM schema_migrations')
+    .get() as { current_version: number } | undefined;
+
+  let currentVersion = row?.current_version ?? 0;
+
+  for (const migration of MIGRATIONS) {
+    if (migration.version <= currentVersion) {
+      continue;
+    }
+
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      migration.up(db);
+      db.prepare(
+        'INSERT INTO schema_migrations (version, applied_at) VALUES (?, ?)',
+      ).run(migration.version, new Date().toISOString());
+      db.exec('COMMIT');
+      currentVersion = migration.version;
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  return currentVersion;
+}

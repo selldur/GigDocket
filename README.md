@@ -1,0 +1,105 @@
+<div align="center">
+
+# 🚗 GigDocket
+
+**Invite-only self-hosted gig driver shift, mileage, and expense tracker — one container, Clean Native iOS PWA.**
+
+[![Release](https://img.shields.io/github/v/release/selldur/GigDocket?style=flat-square&color=3584e4)](https://github.com/selldur/GigDocket/releases/latest)
+[![License](https://img.shields.io/github/license/selldur/GigDocket?style=flat-square)](./LICENSE)
+![Platform](https://img.shields.io/badge/platform-Linux%20Container%20%7C%20iOS%20PWA-5e5c64?style=flat-square)
+
+<p>
+  <a href="#-highlights">✨ Highlights</a> ·
+  <a href="#-installation">📦 Install</a> ·
+  <a href="#-quick-start">🚀 Quick Start</a> ·
+  <a href="#-platform--compatibility">🖥️ Compatibility</a> ·
+  <a href="#-diagnostics--bug-reports">🩺 Diagnostics</a>
+</p>
+
+</div>
+
+> [!TIP]
+> **First time here?** Jump straight to [Quick Start](#-quick-start) to get running in under a minute. Everything stays self-hosted and local-first with zero telemetry and privacy-scrubbed diagnostics.
+
+---
+
+## ✨ Highlights
+
+- **Clean Native iOS PWA** — Apple Health / Wallet-inspired grouped canvas (`#F2F2F7` light / `#000000` OLED dark), Floating Pill Tab Bar, Live Shift Dynamic Pill banner, true iOS Bottom Sheets, and tabular numerals.
+- **Full Driver Ledger & Offline Sync** — Live Shift timer + Missed Log (always-blank odometer on entry), fuel MPG with full/partial fill-ups, compressed receipts, earnings goals, inline SVG trends, IRS estimate, CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
+- **Closed Invite-Only Security** — Server-side SQLite sessions (`node:sqlite`), `scrypt` password hashing, IP + account login rate limiting, and strict `APP_ORIGIN` CSRF checks.
+- **Privacy-First** — Zero telemetry, single SQLite file, and Zero-Leak scrubbed diagnostics via `/diag` and `--diagnostics`.
+
+---
+
+## 📦 Installation
+
+### Option 1 — Single Container (`Podman` / `Docker`)
+```bash
+git clone https://github.com/selldur/GigDocket.git && cd GigDocket
+cp .env.example .env
+podman compose up -d --build
+# or: docker compose up -d --build
+```
+
+### Option 2 — GitHub Releases *(Single Source of Truth)*
+Download tagged releases from [GitHub Releases](https://github.com/selldur/GigDocket/releases/latest).
+
+---
+
+## 🚀 Quick Start
+
+1. Copy `.env.example` to `.env`, set `APP_ORIGIN` to your public HTTPS URL, and generate a one-time `INVITE_BOOTSTRAP_TOKEN` (`openssl rand -hex 32`).
+2. Start the container with `podman compose up -d --build` (or `docker compose up -d --build`) and verify `http://127.0.0.1:3000/healthz`.
+3. Create your initial admin account, clear `INVITE_BOOTSTRAP_TOKEN`, and on iOS Safari tap Share → **Add to Home Screen**.
+
+---
+
+## 🖥️ Platform & Compatibility
+
+| Environment | Status | Notes |
+| :--- | :--- | :--- |
+| **Linux Container Host** | ✅ Supported | Non-root `USER node`, `read_only: true`, Podman or Docker behind HTTPS reverse proxy |
+| **iOS Safari PWA** | ✅ Supported | Install via Share → **Add to Home Screen** over HTTPS (no Mac/Xcode required) |
+
+---
+
+## 🩺 Diagnostics & Bug Reports
+
+Hit a bug? Export a **read-only, privacy-scrubbed diagnostics report** (never collects personal content, and automatically redacts hostnames, usernames, home paths, IPs/MACs, emails, hardware serials, and tokens/secrets):
+- **In-App (`Ctrl+Shift+L`):** Open the **Diagnostics** bottom sheet → tap **Copy Report**
+- **HTTP Endpoint:** Authenticated read-only `GET /diag`
+- **CLI / Container:** `pnpm diag` (dev) or `pnpm diag:prod` (`node dist/server/server/index.js --diagnostics`)
+
+Paste or attach the scrubbed report when opening a [GitHub Issue](https://github.com/selldur/GigDocket/issues).
+
+---
+
+<details>
+<summary><strong>🛠️ Building from Source & Development</strong></summary>
+
+### Prerequisites
+- Node.js `>=22.15.0` (built-in `node:sqlite`)
+- `pnpm` (`10.x`)
+
+### Build & Test
+```bash
+git clone https://github.com/selldur/GigDocket.git
+cd GigDocket
+pnpm install
+pnpm typecheck && pnpm test && pnpm build
+```
+
+</details>
+
+---
+
+## 📄 License
+
+Licensed under **[GPLv3](./LICENSE)** — see [CHANGELOG.md](./CHANGELOG.md) for release history.
+
+---
+
+<div align="center">
+<sub>Part of the <strong>Jeoffrey</strong> open-source suite · <a href="https://github.com/selldur">View all projects</a></sub>
+</div>

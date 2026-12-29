@@ -1,0 +1,216 @@
+import { ApiError, api } from '../api/client.js';
+import type { EndShiftPayload, NewShiftPayload } from '../api/types.js';
+import { EXPENSE_CATEGORY_LABELS, formatCents } from './format.js';
+import {
+  defaultOfflineQueueStorage,
+  generateOfflineId,
+  type OfflineQueueItem,
+  type OfflineQueueStorage,
+  type OfflineStartShiftItem,
+} from './offlineQueue.js';
+
+/** Summary returned after flushing a user's offline mutation queue. */
+export interface OfflineSyncResult {
+  readonly syncedCount: number;
+  readonly failedCount: number;
+  readonly remainingCount: number;
+  readonly pausedReason: 'auth_expired' | 'error' | null;
+}
+
+/** Optional controls for `syncUserQueue`. */
+export interface SyncUserQueueOptions {
+  readonly onlyItemId?: string;
+  readonly storage?: OfflineQueueStorage;
+}
+
+const activeSyncByUser = new Map<string, Promise<OfflineSyncResult>>();
+
+/**
+ * Flush queued offline mutations for `userId` in strict FIFO order.
+ * Concurrent calls for the same user coalesce into a single in-flight promise.
+ */
+export function syncUserQueue(
+  userId: string,
+  options: SyncUserQueueOptions = {},
+): Promise<OfflineSyncResult> {
+  const existing = activeSyncByUser.get(userId);
+  if (existing) return existing;
+
+  const task = runFifoSync(userId, options).finally(() => {
+    activeSyncByUser.delete(userId);
+  });
+  activeSyncByUser.set(userId, task);
+  return task;
+}
+
+/**
+ * Collapse an offline `start_shift` queue item and its ending payload into one
+ * atomic `create_shift` queue item, removing the old `start_shift` entry.
+ */
+export async function collapseOfflineShiftEnd(
+  storage: OfflineQueueStorage,
+  userId: string,
+  startItem: OfflineStartShiftItem,
+  endPayload: EndShiftPayload,
+): Promise<void> {
+  const shiftDate =
+    endPayload.shiftDate ??
+    (startItem.payload.startedAt
+      ? startItem.payload.startedAt.slice(0, 10)
+      : new Date().toISOString().slice(0, 10));
+  const combinedNotes = [startItem.payload.notes?.trim(), endPayload.notes?.trim()]
+    .filter((note): note is string => Boolean(note))
+    .join('\n');
+
+  const payload: NewShiftPayload = {
+    shiftDate,
+    platform: endPayload.platform,
+    startOdometer: startItem.payload.startOdometer,
+    endOdometer: endPayload.endOdometer,
+    grossCents: endPayload.grossCents,
+    tipsCents: endPayload.tipsCents ?? 0,
+    ...(combinedNotes ? { notes: combinedNotes } : {}),
+    ...(startItem.payload.startedAt ? { startedAt: startItem.payload.startedAt } : {}),
+    ...(endPayload.endedAt ? { endedAt: endPayload.endedAt } : {}),
+  };
+
+  await storage.put({
+    id: generateOfflineId('offline-shift-'),
+    userId,
+    createdAt: startItem.createdAt,
+    kind: 'create_shift',
+    payload,
+    lastError: null,
+  });
+  await storage.remove(startItem.id);
+}
+
+/** Produce a compact human-readable title and subtitle for the sync drawer UI. */
+export function describeOfflineQueueItem(item: OfflineQueueItem): {
+  readonly title: string;
+  readonly subtitle: string;
+} {
+  switch (item.kind) {
+    case 'create_shift': {
+      const total = item.payload.grossCents + (item.payload.tipsCents ?? 0);
+      return {
+        title: `Shift · ${item.payload.platform}`,
+        subtitle: `${item.payload.shiftDate} · ${formatCents(total)}`,
+      };
+    }
+    case 'create_expense': {
+      const label = EXPENSE_CATEGORY_LABELS[item.payload.category];
+      const suffix = item.receiptBlob ? ' + receipt' : '';
+      return {
+        title: `Expense · ${label}${suffix}`,
+        subtitle: `${item.payload.expenseDate} · ${formatCents(item.payload.amountCents)}`,
+      };
+    }
+    case 'start_shift':
+      return {
+        title: 'Live Shift Start',
+        subtitle: `Start odo ${item.payload.startOdometer}`,
+      };
+    case 'end_shift':
+      return {
+        title: `Live Shift End · ${item.payload.platform}`,
+        subtitle: `End odo ${item.payload.endOdometer} · ${formatCents(item.payload.grossCents)}`,
+      };
+  }
+}
+
+async function runFifoSync(
+  userId: string,
+  options: SyncUserQueueOptions,
+): Promise<OfflineSyncResult> {
+  const storage = options.storage ?? defaultOfflineQueueStorage;
+  const allItems = await storage.list(userId);
+  const targets = options.onlyItemId
+    ? allItems.filter((item) => item.id === options.onlyItemId)
+    : allItems;
+
+  if (targets.length === 0) {
+    return {
+      syncedCount: 0,
+      failedCount: 0,
+      remainingCount: allItems.length,
+      pausedReason: null,
+    };
+  }
+
+  let syncedCount = 0;
+  let failedCount = 0;
+  let pausedReason: 'auth_expired' | 'error' | null = null;
+
+  for (const item of targets) {
+    let latestItem: OfflineQueueItem = item;
+    try {
+      await dispatchQueueItem(storage, item, (updated) => {
+        latestItem = updated;
+      });
+      await storage.remove(item.id);
+      syncedCount += 1;
+    } catch (err) {
+      failedCount += 1;
+      const message = formatSyncError(err);
+      if (err instanceof ApiError && err.status === 401) {
+        pausedReason = 'auth_expired';
+        break;
+      }
+      await storage.put({ ...latestItem, lastError: message });
+      pausedReason = 'error';
+      break;
+    }
+  }
+
+  const remaining = await storage.list(userId);
+  return {
+    syncedCount,
+    failedCount,
+    remainingCount: remaining.length,
+    pausedReason,
+  };
+}
+
+async function dispatchQueueItem(
+  storage: OfflineQueueStorage,
+  item: OfflineQueueItem,
+  onItemUpdated: (updated: OfflineQueueItem) => void,
+): Promise<void> {
+  switch (item.kind) {
+    case 'create_shift':
+      await api.createShift(item.payload);
+      return;
+    case 'start_shift':
+      await api.startShift(item.payload);
+      return;
+    case 'end_shift':
+      await api.endShift(item.payload);
+      return;
+    case 'create_expense': {
+      let expenseId = item.syncedExpenseId;
+      if (!expenseId) {
+        const res = await api.createExpense(item.payload);
+        expenseId = res.expense.id;
+      }
+      if (item.receiptBlob) {
+        try {
+          await api.uploadExpenseReceipt(expenseId, item.receiptBlob);
+        } catch (receiptErr) {
+          // Persist created expense ID so retrying only uploads the receipt without duplicating.
+          const updated: OfflineQueueItem = { ...item, syncedExpenseId: expenseId };
+          await storage.put(updated);
+          onItemUpdated(updated);
+          throw receiptErr;
+        }
+      }
+      return;
+    }
+  }
+}
+
+function formatSyncError(err: unknown): string {
+  if (err instanceof ApiError) return err.message;
+  if (err instanceof Error && err.message) return err.message;
+  return 'Unable to sync queued entry.';
+}

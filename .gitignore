@@ -1,0 +1,27 @@
+# Dependencies & build output
+node_modules/
+dist/
+build/
+.next/
+.svelte-kit/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local runtime data & SQLite files
+.dev-data/
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Foundry & local IDE workspaces
+.agents/
+.Development/
+.vscode/
+
+# OS metadata
+.DS_Store
+Thumbs.db
