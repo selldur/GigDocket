@@ -5,6 +5,14 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.0] - 2026-12-29
+
+### Added
+- **Self-Hosting Guide (`docs/self-hosting.md`):** Step-by-step HTTPS reverse proxy guides (Caddy, Nginx, Tailscale Serve, Cloudflare Tunnel), Unraid & TrueNAS Scale non-root container notes, WAL + `/data/receipts/` backup/restore procedures, and a nightly automated `VACUUM INTO` backup example using built-in Node 24 `node:sqlite`.
+- **Light & OLED Dark PWA Screenshot Gallery:** Added mobile-viewport (`390×844` @ 2×) Light and OLED Dark screenshots in `docs/screenshots/` showcased in `README.md` with synthetic demo data.
+- **GitHub Actions CI & Multi-Arch Container Builds (`GHCR`):** Added `.github/workflows/ci.yml` (`typecheck`, `test`, `build` on PRs and `main`) and `.github/workflows/release-container.yml` (Buildx + QEMU publishing `linux/amd64` + `linux/arm64` images to `ghcr.io/selldur/gigdocket` on `v*` tags).
+- **Automated `v0.1.0 → v1.0.0` SQLite Migration Proof:** Added `tests/core/migration-v6-to-v9.test.ts` proving zero-loss upgrades across all legacy `v6` tables through `v7 → v8 → v9` with `PRAGMA quick_check`, exact row/monetary/odometer parity, idempotency, and diagnostics verification.
+
 ## [0.4.0] - 2026-12-29
 
 ### Added

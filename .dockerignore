@@ -19,3 +19,5 @@ data/
 logs/
 tests/
 vitest.config.ts
+docs/
+.github/

@@ -4,15 +4,18 @@
 
 **Invite-only self-hosted gig driver shift, mileage, and expense tracker — one container, Clean Native iOS PWA.**
 
+[![CI](https://img.shields.io/github/actions/workflow/status/selldur/GigDocket/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/selldur/GigDocket/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/selldur/GigDocket?style=flat-square&color=3584e4)](https://github.com/selldur/GigDocket/releases/latest)
+[![Container](https://img.shields.io/badge/ghcr.io-amd64%20%7C%20arm64-2ea043?style=flat-square)](https://github.com/selldur/GigDocket/pkgs/container/gigdocket)
 [![License](https://img.shields.io/github/license/selldur/GigDocket?style=flat-square)](./LICENSE)
 ![Platform](https://img.shields.io/badge/platform-Linux%20Container%20%7C%20iOS%20PWA-5e5c64?style=flat-square)
 
 <p>
+  <a href="#-screenshots">📱 Screenshots</a> ·
   <a href="#-highlights">✨ Highlights</a> ·
   <a href="#-installation">📦 Install</a> ·
   <a href="#-quick-start">🚀 Quick Start</a> ·
-  <a href="#-platform--compatibility">🖥️ Compatibility</a> ·
+  <a href="./docs/self-hosting.md">🧭 Self-Hosting Guide</a> ·
   <a href="#-diagnostics--bug-reports">🩺 Diagnostics</a>
 </p>
 
@@ -20,6 +23,23 @@
 
 > [!TIP]
 > **First time here?** Jump straight to [Quick Start](#-quick-start) to get running in under a minute. Everything stays self-hosted and local-first with zero telemetry and privacy-scrubbed diagnostics.
+
+---
+
+## 📱 Screenshots
+
+<div align="center">
+
+| Light (`#F2F2F7`) | OLED Dark (`#000000`) |
+| :---: | :---: |
+| <img src="./docs/screenshots/today-light.png" alt="GigDocket Today view in Light mode showing weekly earnings, goal progress, and platform breakdown" width="280" /> | <img src="./docs/screenshots/today-dark.png" alt="GigDocket Today view in OLED Dark mode showing weekly earnings, goal progress, and platform breakdown" width="280" /> |
+| *Today — Week summary, goal & platform breakdown* | *Today — True OLED dark mode* |
+| <img src="./docs/screenshots/shifts-light.png" alt="GigDocket Shifts view showing live shift start and multi-app split shift history" width="280" /> | <img src="./docs/screenshots/expenses-dark.png" alt="GigDocket Expenses view in OLED Dark mode showing fuel logging with full-tank MPG tracking" width="280" /> |
+| *Shifts — Live Shift & multi-app splits* | *Expenses — Fuel MPG & receipt logging* |
+
+</div>
+
+<sub>Screenshots captured with synthetic demo data (`390×844` @ 2× mobile viewport).</sub>
 
 ---
 
@@ -34,7 +54,15 @@
 
 ## 📦 Installation
 
-### Option 1 — Single Container (`Podman` / `Docker`)
+### Option 1 — Pre-built Multi-Arch Container (`GHCR`: `amd64` + `arm64`)
+Pull the official non-root image directly from GitHub Container Registry without cloning or building locally:
+```bash
+podman pull ghcr.io/selldur/gigdocket:1.0.0
+# or: docker pull ghcr.io/selldur/gigdocket:1.0.0
+```
+See [docs/self-hosting.md](./docs/self-hosting.md) for a ready-to-use pull-only `compose.yaml`, reverse proxy configs, NAS notes, and nightly automated backups.
+
+### Option 2 — Build from Source (`Podman` / `Docker`)
 ```bash
 git clone https://github.com/selldur/GigDocket.git && cd GigDocket
 cp .env.example .env
@@ -42,7 +70,7 @@ podman compose up -d --build
 # or: docker compose up -d --build
 ```
 
-### Option 2 — GitHub Releases *(Single Source of Truth)*
+### Option 3 — GitHub Releases *(Single Source of Truth)*
 Download tagged releases from [GitHub Releases](https://github.com/selldur/GigDocket/releases/latest).
 
 ---
@@ -65,6 +93,8 @@ gigdocket.example.com {
 
 > [!NOTE]
 > For quick local HTTP testing without a proxy, set `APP_ORIGIN=http://localhost:3000` and `COOKIE_SECURE=false` in `.env`.
+>
+> For complete guides on **Caddy, Nginx, Tailscale Serve, Cloudflare Tunnel, Unraid/TrueNAS Scale, upgrades, and nightly `VACUUM INTO` backups**, see **[`docs/self-hosting.md`](./docs/self-hosting.md)**.
 
 ### Backup & Restore
 The `gigdocket_data` volume stores **both** `gigdocket.db` (SQLite WAL mode) **and** uploaded receipt photos under `/data/receipts/`. The in-app **Tax Packet (.zip)** is for bookkeeping only:
