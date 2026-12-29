@@ -1,6 +1,7 @@
-import type { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 import type { ExpenseWithReceiptStorage } from '../types.js';
 import {
+  buildListFilter,
   mapExpenseWithStorageRow,
   type ListFilterOptions,
 } from './rowMappers.js';
@@ -50,24 +51,12 @@ export function listExpensesWithReceiptStorage(
   userId: string,
   options: ListFilterOptions = {},
 ): ExpenseWithReceiptStorage[] {
-  const clauses = ['e.user_id = ?'];
-  const params: SQLInputValue[] = [userId];
-
-  if (options.fromDate) {
-    clauses.push('e.expense_date >= ?');
-    params.push(options.fromDate);
-  }
-  if (options.toDate) {
-    clauses.push('e.expense_date <= ?');
-    params.push(options.toDate);
-  }
-
-  let limitSql = '';
-  if (options.limit !== undefined) {
-    const safeLimit = Math.max(1, Math.min(500, Math.floor(options.limit)));
-    limitSql = ' LIMIT ?';
-    params.push(safeLimit);
-  }
+  const { whereSql, limitSql, params } = buildListFilter(
+    userId,
+    'expense_date',
+    options,
+    'e',
+  );
 
   const sql = `
     SELECT e.id, e.user_id, e.expense_date, e.category, e.amount_cents,
@@ -78,7 +67,7 @@ export function listExpensesWithReceiptStorage(
            r.storage_key AS receipt_storage_key
     FROM expenses e
     LEFT JOIN receipts r ON r.expense_id = e.id AND r.user_id = e.user_id
-    WHERE ${clauses.join(' AND ')}
+    WHERE ${whereSql}
     ORDER BY e.expense_date ASC, e.created_at ASC${limitSql}
   `;
 

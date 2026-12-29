@@ -3,8 +3,10 @@ import { api, ApiError } from '../api/client.js';
 import type { TaxExportScope, TaxYearPreview } from '../api/types.js';
 import {
   computeIrsDeductionCents,
+  formatBytes,
   formatCents,
   formatMiles,
+  triggerBlobDownload,
 } from '../utils/format.js';
 import { DownloadIcon } from './Icons.js';
 
@@ -107,7 +109,7 @@ export function TaxExportCard({
     : 0;
   const zipSizeSuffix =
     preview && preview.receiptTotalBytes > 0
-      ? ` · ~${formatApproxBytes(preview.receiptTotalBytes)}`
+      ? ` · ~${formatBytes(preview.receiptTotalBytes)}`
       : '';
 
   async function handleDownload(target: Exclude<BusyTarget, null>) {
@@ -272,23 +274,4 @@ export function TaxExportCard({
       {content}
     </section>
   );
-}
-
-function triggerBlobDownload(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-}
-
-function formatApproxBytes(bytes: number): string {
-  if (bytes >= 1024 * 1024) {
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  }
-  const kb = Math.max(1, Math.round(bytes / 1024));
-  return `${kb} KB`;
 }

@@ -11,7 +11,7 @@ import { resizeReceiptImage } from '../utils/imageResize.js';
 import { BottomSheet } from './BottomSheet.js';
 import { EditReceiptField } from './EditReceiptField.js';
 import { EditShiftFields } from './EditShiftFields.js';
-import { ExpenseFormFields } from './ExpenseFormFields.js';
+import { ExpenseFormFields, validateExpenseFormInput } from './ExpenseFormFields.js';
 import { CloseIcon } from './Icons.js';
 
 interface EditEntrySheetProps {
@@ -187,43 +187,25 @@ export function EditEntrySheet({
   }
 
   async function submitExpense(expenseTarget: Extract<EditTarget, { kind: 'expense' }>) {
-    const amountCents = parseDollarsToCents(amount);
-    if (amountCents === null || amountCents <= 0) {
-      setError('Enter an expense amount greater than $0.00.');
+    const validated = validateExpenseFormInput({
+      expenseDate,
+      category,
+      amount,
+      store,
+      location,
+      odometer,
+      fuelGallons,
+      isFullTank,
+      notes,
+    });
+    if (!validated.ok) {
+      setError(validated.error);
       return;
-    }
-    let parsedOdometer: number | undefined;
-    if (category !== 'non_car') {
-      const odo = parseDecimalInput(odometer);
-      if (odo === null || odo < 0 || odo > 9_999_999) {
-        setError('Enter a valid odometer reading.');
-        return;
-      }
-      parsedOdometer = odo;
-    }
-    let parsedFuelGallons: number | undefined;
-    if (category === 'fuel') {
-      const gallons = parseDecimalInput(fuelGallons);
-      if (gallons === null || gallons <= 0 || gallons > 1_000) {
-        setError('Enter fuel bought in gallons (greater than 0).');
-        return;
-      }
-      parsedFuelGallons = gallons;
     }
 
     setSaving(true);
     try {
-      const res = await api.updateExpense(expenseTarget.expense.id, {
-        expenseDate,
-        category,
-        amountCents,
-        store: store.trim() || undefined,
-        location: location.trim() || undefined,
-        ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
-        ...(parsedFuelGallons !== undefined ? { fuelGallons: parsedFuelGallons } : {}),
-        ...(category === 'fuel' ? { isFullTank } : {}),
-        notes: notes.trim() || undefined,
-      });
+      const res = await api.updateExpense(expenseTarget.expense.id, validated.payload);
       onSaved({ kind: 'expense', expense: res.expense });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update expense.');

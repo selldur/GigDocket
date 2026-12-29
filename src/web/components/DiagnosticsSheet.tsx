@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { DiagnosticsSnapshot, PublicUser } from '../api/types.js';
-import { todayIsoDate } from '../utils/format.js';
+import type { DiagnosticsSnapshot } from '../api/types.js';
+import { todayIsoDate, triggerBlobDownload } from '../utils/format.js';
 import { BottomSheet } from './BottomSheet.js';
 import { CloseIcon, CopyIcon, DownloadIcon } from './Icons.js';
 
 interface DiagnosticsSheetProps {
   readonly open: boolean;
-  readonly user: PublicUser;
   readonly onClose: () => void;
 }
 
@@ -74,14 +73,7 @@ export function DiagnosticsSheet({
   function handleSave() {
     if (!jsonBundle) return;
     const blob = new Blob([jsonBundle], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `gigdocket-diagnostics-${todayIsoDate()}.json`;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    triggerBlobDownload(blob, `gigdocket-diagnostics-${todayIsoDate()}.json`);
   }
 
   return (

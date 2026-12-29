@@ -2,11 +2,11 @@ import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'r
 import { api, ApiError } from '../api/client.js';
 import type { ExpenseCategory, NewExpensePayload } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
-import { parseDecimalInput, parseDollarsToCents, todayIsoDate } from '../utils/format.js';
+import { todayIsoDate } from '../utils/format.js';
 import { resizeReceiptImage } from '../utils/imageResize.js';
 import { defaultOfflineQueueStorage, generateOfflineId, isNetworkError } from '../utils/offlineQueue.js';
 import { DraftResumeBanner } from './DraftResumeBanner.js';
-import { ExpenseFormFields, isExpenseCategory } from './ExpenseFormFields.js';
+import { ExpenseFormFields, isExpenseCategory, validateExpenseFormInput } from './ExpenseFormFields.js';
 import { ReceiptIcon } from './Icons.js';
 
 const EXPENSE_DRAFT_SCOPE = 'expense';
@@ -181,41 +181,23 @@ export function ExpenseLogForm({
     e.preventDefault();
     setFormError(null);
 
-    const amountCents = parseDollarsToCents(amount);
-    if (amountCents === null || amountCents <= 0) {
-      return setFormError('Enter an expense amount greater than $0.00.');
-    }
-
-    let parsedOdometer: number | undefined;
-    if (category !== 'non_car') {
-      const odo = parseDecimalInput(odometer);
-      if (odo === null || odo < 0 || odo > 9_999_999) {
-        return setFormError('Enter a valid odometer reading.');
-      }
-      parsedOdometer = odo;
-    }
-
-    let parsedFuelGallons: number | undefined;
-    if (category === 'fuel') {
-      const gallons = parseDecimalInput(fuelGallons);
-      if (gallons === null || gallons <= 0 || gallons > 1_000) {
-        return setFormError('Enter fuel bought in gallons (greater than 0).');
-      }
-      parsedFuelGallons = gallons;
+    const validated = validateExpenseFormInput({
+      expenseDate,
+      category,
+      amount,
+      store,
+      location,
+      odometer,
+      fuelGallons,
+      isFullTank,
+      notes,
+    });
+    if (!validated.ok) {
+      return setFormError(validated.error);
     }
 
     setSaving(true);
-    const expensePayload: NewExpensePayload = {
-      expenseDate,
-      category,
-      amountCents,
-      store: store.trim() || undefined,
-      location: location.trim() || undefined,
-      ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
-      ...(parsedFuelGallons !== undefined ? { fuelGallons: parsedFuelGallons } : {}),
-      ...(category === 'fuel' ? { isFullTank } : {}),
-      notes: notes.trim() || undefined,
-    };
+    const expensePayload: NewExpensePayload = validated.payload;
 
     let preparedReceipt: Blob | undefined;
     const receiptName = receiptFile?.name;

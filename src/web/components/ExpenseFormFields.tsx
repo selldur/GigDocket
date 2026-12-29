@@ -1,4 +1,4 @@
-import type { ExpenseCategory } from '../api/types.js';
+import type { ExpenseCategory, NewExpensePayload } from '../api/types.js';
 import {
   EXPENSE_CATEGORY_LABELS,
   formatPricePerGallon,
@@ -17,6 +17,57 @@ export const EXPENSE_CATEGORY_OPTIONS: readonly ExpenseCategory[] = [
   'non_car',
   'other',
 ];
+
+/** Validate expense form fields and build a normalized API payload. */
+export function validateExpenseFormInput(input: {
+  readonly expenseDate: string;
+  readonly category: ExpenseCategory;
+  readonly amount: string;
+  readonly store: string;
+  readonly location: string;
+  readonly odometer: string;
+  readonly fuelGallons: string;
+  readonly isFullTank: boolean;
+  readonly notes: string;
+}): { readonly ok: true; readonly payload: NewExpensePayload } | { readonly ok: false; readonly error: string } {
+  const amountCents = parseDollarsToCents(input.amount);
+  if (amountCents === null || amountCents <= 0) {
+    return { ok: false, error: 'Enter an expense amount greater than $0.00.' };
+  }
+
+  let parsedOdometer: number | undefined;
+  if (input.category !== 'non_car') {
+    const odo = parseDecimalInput(input.odometer);
+    if (odo === null || odo < 0 || odo > 9_999_999) {
+      return { ok: false, error: 'Enter a valid odometer reading.' };
+    }
+    parsedOdometer = odo;
+  }
+
+  let parsedFuelGallons: number | undefined;
+  if (input.category === 'fuel') {
+    const gallons = parseDecimalInput(input.fuelGallons);
+    if (gallons === null || gallons <= 0 || gallons > 1_000) {
+      return { ok: false, error: 'Enter fuel bought in gallons (greater than 0).' };
+    }
+    parsedFuelGallons = gallons;
+  }
+
+  return {
+    ok: true,
+    payload: {
+      expenseDate: input.expenseDate,
+      category: input.category,
+      amountCents,
+      store: input.store.trim() || undefined,
+      location: input.location.trim() || undefined,
+      ...(parsedOdometer !== undefined ? { odometer: parsedOdometer } : {}),
+      ...(parsedFuelGallons !== undefined ? { fuelGallons: parsedFuelGallons } : {}),
+      ...(input.category === 'fuel' ? { isFullTank: input.isFullTank } : {}),
+      notes: input.notes.trim() || undefined,
+    },
+  };
+}
 
 /** Type guard for expense category select values. */
 export function isExpenseCategory(value: string): value is ExpenseCategory {

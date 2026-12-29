@@ -123,7 +123,115 @@ button { cursor: pointer; }
 .positive { color: var(--positive); }
 .negative { color: var(--danger); }
 
-.sync-bar, .error-banner, .warning-banner, .confirm-strip {
+.sync-bar {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  font-size: 13px;
+  font-weight: 500;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.sync-bar-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sync-bar-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 8px;
+  background: var(--accent);
+}
+
+.sync-dot--pending { background: var(--accent); }
+.sync-dot--offline { background: var(--warning); }
+.sync-dot--error { background: var(--danger); }
+
+.sync-bar-text {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  min-width: 0;
+}
+
+.sync-bar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sync-bar-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.sync-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: var(--hairline-width) solid var(--hairline);
+}
+
+.sync-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: var(--hairline-width) solid var(--hairline);
+  color: var(--text);
+}
+
+.sync-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sync-item-error {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.sync-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sync-item-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.error-banner, .warning-banner, .confirm-strip {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -132,11 +240,6 @@ button { cursor: pointer; }
   border-radius: var(--radius-control);
   font-size: 13px;
   font-weight: 500;
-}
-
-.sync-bar {
-  background: var(--accent-soft);
-  color: var(--accent);
 }
 
 .error-banner {

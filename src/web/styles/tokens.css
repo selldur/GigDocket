@@ -5,7 +5,6 @@
   --bg: #f2f2f7;
   --surface: #ffffff;
   --surface-2: #f2f2f7;
-  --surface-elevated: #ffffff;
   --hairline: rgba(60, 60, 67, 0.22);
   --hairline-width: 0.5px;
 
@@ -46,7 +45,6 @@
     --bg: #000000;
     --surface: #1c1c1e;
     --surface-2: #2c2c2e;
-    --surface-elevated: #1c1c1e;
     --hairline: rgba(84, 84, 88, 0.55);
 
     --accent: #0a84ff;

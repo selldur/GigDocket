@@ -23,7 +23,6 @@
   box-shadow: var(--shadow-float);
 }
 
-.floating-tab-btn,
 .tab-btn {
   display: flex;
   flex-direction: column;
@@ -42,12 +41,28 @@
   transition: background-color 150ms ease, color 150ms ease;
 }
 
-.floating-tab-btn[aria-current='page'],
-.floating-tab-btn.active,
 .tab-btn[aria-current='page'],
 .tab-btn.active {
   background: var(--accent-soft);
   color: var(--accent);
+}
+
+.live-shift-banner,
+.live-shift-banner--inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius-control);
+  background: var(--positive-soft);
+  border: var(--hairline-width) solid var(--positive);
+}
+
+.live-shift-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .live-shift-pill {
@@ -140,7 +155,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .floating-tab-btn,
+  .tab-btn,
   .live-shift-pill {
     transition: none;
   }

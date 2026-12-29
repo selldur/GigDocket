@@ -334,7 +334,6 @@ export function App() {
 
       <DiagnosticsSheet
         open={diagOpen}
-        user={user}
         onClose={() => setDiagOpen(false)}
       />
 

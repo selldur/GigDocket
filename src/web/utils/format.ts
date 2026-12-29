@@ -15,21 +15,6 @@ export const EXPENSE_CATEGORY_LABELS: Readonly<Record<ExpenseCategory, string>> 
   other: 'Other',
 };
 
-/** Ordered list of all expense categories for segmented controls and pickers. */
-export const EXPENSE_CATEGORY_OPTIONS: readonly {
-  readonly value: ExpenseCategory;
-  readonly label: string;
-}[] = [
-  { value: 'fuel', label: 'Fuel' },
-  { value: 'maintenance', label: 'Maintenance' },
-  { value: 'parking_tolls', label: 'Parking & Tolls' },
-  { value: 'supplies', label: 'Supplies' },
-  { value: 'phone', label: 'Phone' },
-  { value: 'insurance', label: 'Insurance' },
-  { value: 'non_car', label: 'Non-Car' },
-  { value: 'other', label: 'Other' },
-];
-
 /** Result returned by `buildShiftTimestamps` for overnight-aware shift times. */
 export interface BuiltShiftTimestamps {
   readonly startedAt: string;
@@ -45,32 +30,10 @@ const USD_FORMATTER = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 2,
 });
 
-const MONTH_SHORT_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  year: '2-digit',
-  timeZone: 'UTC',
-});
-
-const DATE_DISPLAY_FORMATTER = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-});
-
 /** Format integer cents as USD currency (e.g. `1234` -> `"$12.34"`). */
 export function formatCents(cents: number): string {
   const safe = Number.isFinite(cents) ? cents : 0;
   return USD_FORMATTER.format(safe / 100);
-}
-
-/** Alias for `formatCents`. */
-export const formatCurrency = formatCents;
-
-/** Format a nullable dollar rate (e.g. $/mi or $/hr) or `"—"` when unavailable. */
-export function formatRate(value: number | null, unit: string): string {
-  if (value === null || !Number.isFinite(value)) return '—';
-  return `${USD_FORMATTER.format(value)}/${unit}`;
 }
 
 /** Format miles with up to one decimal place (numeric string without unit suffix). */
@@ -199,29 +162,6 @@ export function buildShiftTimestamps(
   };
 }
 
-/** Format an ISO `YYYY-MM-DD` date as a full readable date (e.g. `"Dec 28, 2026"`). */
-export function formatDateDisplay(isoDate: string): string {
-  const parts = isoDate.split('-');
-  const year = Number(parts[0]);
-  const month = Number(parts[1]);
-  const day = Number(parts[2]);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
-    return isoDate;
-  }
-  return DATE_DISPLAY_FORMATTER.format(new Date(Date.UTC(year, month - 1, day)));
-}
-
-/** Format a `YYYY-MM` month key as a compact chart label (e.g. `"Dec 26"`). */
-export function formatMonthLabel(yearMonth: string): string {
-  const parts = yearMonth.split('-');
-  const year = Number(parts[0]);
-  const month = Number(parts[1]);
-  if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
-    return yearMonth;
-  }
-  return MONTH_SHORT_FORMATTER.format(new Date(Date.UTC(year, month - 1, 1)));
-}
-
 /** Format a `YYYY-MM-DD` local calendar date string for a Date object. */
 export function toLocalIsoDate(date: Date = new Date()): string {
   const year = date.getFullYear();
@@ -286,4 +226,16 @@ export function computeIrsDeductionCents(
 ): number {
   if (!Number.isFinite(miles) || !Number.isFinite(rateCentsPerMile)) return 0;
   return Math.round(Math.max(0, miles) * Math.max(0, rateCentsPerMile));
+}
+
+/** Trigger a browser download for an in-memory Blob and revoke its object URL. */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
 }

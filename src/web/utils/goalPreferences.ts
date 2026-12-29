@@ -1,6 +1,5 @@
 import type {
   GoalBasis,
-  GoalProgress,
   UpdatePreferencesInput,
   UserPreferences,
 } from '../api/types.js';
@@ -79,31 +78,6 @@ export function mergePreferences(
       : {}),
     ...(patch.goalBasis !== undefined ? { goalBasis: patch.goalBasis } : {}),
   });
-}
-
-/** Compute clamped progress bar metrics for an earnings goal. */
-export function computeGoalProgress(
-  currentCents: number,
-  targetCents: number | null,
-): GoalProgress | null {
-  if (targetCents === null || !Number.isFinite(targetCents) || targetCents <= 0) {
-    return null;
-  }
-  const safeCurrent = Number.isFinite(currentCents) ? Math.max(0, currentCents) : 0;
-  const safeTarget = Math.round(targetCents);
-  const rawPercent = (safeCurrent / safeTarget) * 100;
-  const barPercent = Math.min(100, Math.max(0, rawPercent));
-  const remainingCents = Math.max(0, safeTarget - safeCurrent);
-  const overCents = Math.max(0, safeCurrent - safeTarget);
-  return {
-    currentCents: Math.round(safeCurrent),
-    targetCents: safeTarget,
-    rawPercent: Math.round(rawPercent * 10) / 10,
-    barPercent: Math.round(barPercent * 10) / 10,
-    remainingCents: Math.round(remainingCents),
-    overCents: Math.round(overCents),
-    reached: safeCurrent >= safeTarget,
-  };
 }
 
 /** Validate and normalize a partial preferences object into a safe UserPreferences value. */
