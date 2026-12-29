@@ -6,6 +6,28 @@ import {
   parseDollarsToCents,
 } from '../utils/format.js';
 
+interface ExpenseFormFieldsProps {
+  readonly idPrefix: string;
+  readonly amount: string;
+  readonly category: ExpenseCategory;
+  readonly store: string;
+  readonly location: string;
+  readonly odometer: string;
+  readonly fuelGallons: string;
+  readonly isFullTank: boolean;
+  readonly expenseDate: string;
+  readonly storeSuggestions?: readonly string[];
+  readonly locationSuggestions?: readonly string[];
+  readonly onAmountChange: (value: string) => void;
+  readonly onCategoryChange: (value: ExpenseCategory) => void;
+  readonly onStoreChange: (value: string) => void;
+  readonly onLocationChange: (value: string) => void;
+  readonly onOdometerChange: (value: string) => void;
+  readonly onFuelGallonsChange: (value: string) => void;
+  readonly onFullTankChange: (value: boolean) => void;
+  readonly onDateChange: (value: string) => void;
+}
+
 /** Ordered list of all supported expense categories for select inputs. */
 export const EXPENSE_CATEGORY_OPTIONS: readonly ExpenseCategory[] = [
   'fuel',
@@ -72,28 +94,6 @@ export function validateExpenseFormInput(input: {
 /** Type guard for expense category select values. */
 export function isExpenseCategory(value: string): value is ExpenseCategory {
   return EXPENSE_CATEGORY_OPTIONS.some((category) => category === value);
-}
-
-interface ExpenseFormFieldsProps {
-  readonly idPrefix: string;
-  readonly amount: string;
-  readonly category: ExpenseCategory;
-  readonly store: string;
-  readonly location: string;
-  readonly odometer: string;
-  readonly fuelGallons: string;
-  readonly isFullTank: boolean;
-  readonly expenseDate: string;
-  readonly storeSuggestions?: readonly string[];
-  readonly locationSuggestions?: readonly string[];
-  readonly onAmountChange: (value: string) => void;
-  readonly onCategoryChange: (value: ExpenseCategory) => void;
-  readonly onStoreChange: (value: string) => void;
-  readonly onLocationChange: (value: string) => void;
-  readonly onOdometerChange: (value: string) => void;
-  readonly onFuelGallonsChange: (value: string) => void;
-  readonly onFullTankChange: (value: boolean) => void;
-  readonly onDateChange: (value: string) => void;
 }
 
 /** Shared expense form fields used by both Log Expense and Edit Expense. */

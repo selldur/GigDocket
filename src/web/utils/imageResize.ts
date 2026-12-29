@@ -5,6 +5,13 @@ export interface ResizeReceiptOptions {
   readonly maxBytes?: number;
 }
 
+interface DecodedImage {
+  readonly source: CanvasImageSource;
+  readonly width: number;
+  readonly height: number;
+  readonly cleanup: () => void;
+}
+
 /** Supported receipt MIME types matching the server upload contract. */
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const DEFAULT_MAX_DIMENSION = 1600;
@@ -93,13 +100,6 @@ export function fitWithinBounds(
     width: Math.max(1, Math.round(width * scale)),
     height: Math.max(1, Math.round(height * scale)),
   };
-}
-
-interface DecodedImage {
-  readonly source: CanvasImageSource;
-  readonly width: number;
-  readonly height: number;
-  readonly cleanup: () => void;
 }
 
 async function decodeImage(file: Blob): Promise<DecodedImage> {

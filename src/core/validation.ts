@@ -47,22 +47,6 @@ export const isoTimestampSchema = z
     return Number.isFinite(Date.parse(val));
   }, 'Expected a valid ISO-8601 timestamp');
 
-/**
- * Computes rounded shift duration in whole minutes between two ISO-8601 timestamps.
- * Throws if either timestamp is invalid or if `endedAt` precedes `startedAt`.
- */
-export function computeDurationMinutes(startedAt: string, endedAt: string): number {
-  const startMs = Date.parse(startedAt);
-  const endMs = Date.parse(endedAt);
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
-    throw new Error('Invalid shift timestamp');
-  }
-  if (endMs < startMs) {
-    throw new Error('End timestamp must be at or after start timestamp');
-  }
-  return Math.round((endMs - startMs) / 60_000);
-}
-
 /** Validates a GigDocket username (3–32 chars, letters/digits/._-). */
 export const usernameSchema = z
   .string()
@@ -284,6 +268,22 @@ export const updatePreferencesSchema: z.ZodType<UpdatePreferencesInput> = z
       data.goalBasis !== undefined,
     'At least one preference field is required',
   );
+
+/**
+ * Computes rounded shift duration in whole minutes between two ISO-8601 timestamps.
+ * Throws if either timestamp is invalid or if `endedAt` precedes `startedAt`.
+ */
+export function computeDurationMinutes(startedAt: string, endedAt: string): number {
+  const startMs = Date.parse(startedAt);
+  const endMs = Date.parse(endedAt);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) {
+    throw new Error('Invalid shift timestamp');
+  }
+  if (endMs < startMs) {
+    throw new Error('End timestamp must be at or after start timestamp');
+  }
+  return Math.round((endMs - startMs) / 60_000);
+}
 
 /**
  * Parses and validates runtime environment configuration.

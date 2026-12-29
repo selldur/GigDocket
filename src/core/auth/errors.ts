@@ -18,17 +18,6 @@ export type AuthErrorCode =
   | 'FORBIDDEN'
   | 'VALIDATION_ERROR';
 
-/** Typed error thrown by AuthService on authentication or authorization failures. */
-export class AuthError extends Error {
-  readonly code: AuthErrorCode;
-
-  constructor(code: AuthErrorCode, message: string) {
-    super(message);
-    this.name = 'AuthError';
-    this.code = code;
-  }
-}
-
 /** Configuration options for createAuthService. */
 export interface AuthServiceOptions {
   readonly bootstrapToken?: string;
@@ -76,6 +65,17 @@ export interface AuthService {
   logout(sessionToken: string): boolean;
   logoutAllSessions(userId: string): number;
   pruneExpiredSessions(): number;
+}
+
+/** Typed error thrown by AuthService on authentication or authorization failures. */
+export class AuthError extends Error {
+  readonly code: AuthErrorCode;
+
+  constructor(code: AuthErrorCode, message: string) {
+    super(message);
+    this.name = 'AuthError';
+    this.code = code;
+  }
 }
 
 /** Validates and normalizes username/password credentials against Zod schemas. */
