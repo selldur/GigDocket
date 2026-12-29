@@ -29,14 +29,36 @@
 ## 📱 Screenshots
 
 <div align="center">
-
-| Light (`#F2F2F7`) | OLED Dark (`#000000`) |
-| :---: | :---: |
-| <img src="./docs/screenshots/today-light.png" alt="GigDocket Today view in Light mode showing weekly earnings, goal progress, and platform breakdown" width="280" /> | <img src="./docs/screenshots/today-dark.png" alt="GigDocket Today view in OLED Dark mode showing weekly earnings, goal progress, and platform breakdown" width="280" /> |
-| *Today — Week summary, goal & platform breakdown* | *Today — True OLED dark mode* |
-| <img src="./docs/screenshots/shifts-light.png" alt="GigDocket Shifts view showing live shift start and multi-app split shift history" width="280" /> | <img src="./docs/screenshots/expenses-dark.png" alt="GigDocket Expenses view in OLED Dark mode showing fuel logging with full-tank MPG tracking" width="280" /> |
-| *Shifts — Live Shift & multi-app splits* | *Expenses — Fuel MPG & receipt logging* |
-
+  <table>
+    <thead>
+      <tr>
+        <th width="50%" align="center">Light (<code>#F2F2F7</code>)</th>
+        <th width="50%" align="center">OLED Dark (<code>#000000</code>)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td width="50%" align="center">
+          <img src="./docs/screenshots/today-light.png" alt="GigDocket Today view in Light mode showing weekly earnings, goal progress, and platform breakdown" width="280" /><br />
+          <em>Today — Week summary &amp; goals</em>
+        </td>
+        <td width="50%" align="center">
+          <img src="./docs/screenshots/today-dark.png" alt="GigDocket Today view in OLED Dark mode showing weekly earnings, goal progress, and platform breakdown" width="280" /><br />
+          <em>Today — True OLED dark mode</em>
+        </td>
+      </tr>
+      <tr>
+        <td width="50%" align="center">
+          <img src="./docs/screenshots/shifts-light.png" alt="GigDocket Shifts view showing live shift start and multi-app split shift history" width="280" /><br />
+          <em>Shifts — Live Shift &amp; multi-app splits</em>
+        </td>
+        <td width="50%" align="center">
+          <img src="./docs/screenshots/expenses-dark.png" alt="GigDocket Expenses view in OLED Dark mode showing fuel logging with full-tank MPG tracking" width="280" /><br />
+          <em>Expenses — Fuel MPG &amp; receipt logging</em>
+        </td>
+      </tr>
+    </tbody>
+  </table>
 </div>
 
 <sub>Screenshots captured with synthetic demo data (`390×844` @ 2× mobile viewport).</sub>
