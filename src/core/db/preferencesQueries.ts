@@ -3,11 +3,17 @@ import type {
   GoalBasis,
   UpdatePreferencesInput,
   UserPreferences,
+  WeekStartDay,
 } from '../types.js';
-import { GOAL_BASES, updatePreferencesSchema } from '../validation.js';
+import {
+  GOAL_BASES,
+  WEEK_START_DAYS,
+  updatePreferencesSchema,
+} from '../validation.js';
 import { withTransaction } from './client.js';
 
 const VALID_GOAL_BASES = new Set<string>(GOAL_BASES);
+const VALID_WEEK_START_DAYS = new Set<string>(WEEK_START_DAYS);
 
 /** Default preferences returned when a user has not customized goal settings yet. */
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
@@ -15,6 +21,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   dailyGoalCents: null,
   weeklyGoalCents: null,
   goalBasis: 'income',
+  weekStartDay: 'mon',
   updatedAt: null,
 };
 
@@ -25,7 +32,7 @@ export function getUserPreferences(
 ): UserPreferences {
   const row = db
     .prepare(
-      `SELECT goal_enabled, daily_goal_cents, weekly_goal_cents, goal_basis, updated_at
+      `SELECT goal_enabled, daily_goal_cents, weekly_goal_cents, goal_basis, week_start_day, updated_at
        FROM user_preferences
        WHERE user_id = ?`,
     )
@@ -48,7 +55,7 @@ export function updateUserPreferences(
   return withTransaction<UserPreferences>(db, () => {
     const existingRow = db
       .prepare(
-        `SELECT goal_enabled, daily_goal_cents, weekly_goal_cents, goal_basis, updated_at
+        `SELECT goal_enabled, daily_goal_cents, weekly_goal_cents, goal_basis, week_start_day, updated_at
          FROM user_preferences
          WHERE user_id = ?`,
       )
@@ -68,18 +75,20 @@ export function updateUserPreferences(
           ? parsed.weeklyGoalCents
           : existing.weeklyGoalCents,
       goalBasis: parsed.goalBasis ?? existing.goalBasis,
+      weekStartDay: parsed.weekStartDay ?? existing.weekStartDay,
       updatedAt: now,
     };
 
     db.prepare(
       `INSERT INTO user_preferences (
-        user_id, goal_enabled, daily_goal_cents, weekly_goal_cents, goal_basis, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?)
+        user_id, goal_enabled, daily_goal_cents, weekly_goal_cents, goal_basis, week_start_day, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(user_id) DO UPDATE SET
         goal_enabled = excluded.goal_enabled,
         daily_goal_cents = excluded.daily_goal_cents,
         weekly_goal_cents = excluded.weekly_goal_cents,
         goal_basis = excluded.goal_basis,
+        week_start_day = excluded.week_start_day,
         updated_at = excluded.updated_at`,
     ).run(
       userId,
@@ -87,6 +96,7 @@ export function updateUserPreferences(
       next.dailyGoalCents,
       next.weeklyGoalCents,
       next.goalBasis,
+      next.weekStartDay,
       now,
     );
 
@@ -102,6 +112,13 @@ function mapPreferencesRow(row: Record<string, unknown>): UserPreferences {
   if (typeof basisRaw !== 'string' || !VALID_GOAL_BASES.has(basisRaw)) {
     throw new Error('Invalid SQLite column "goal_basis": expected income or net');
   }
+  const weekStartRaw = row.week_start_day ?? 'mon';
+  if (
+    typeof weekStartRaw !== 'string' ||
+    !VALID_WEEK_START_DAYS.has(weekStartRaw)
+  ) {
+    throw new Error('Invalid SQLite column "week_start_day": expected mon or sun');
+  }
   const updatedAt = row.updated_at;
   if (typeof updatedAt !== 'string') {
     throw new Error('Invalid SQLite column "updated_at": expected string');
@@ -112,6 +129,7 @@ function mapPreferencesRow(row: Record<string, unknown>): UserPreferences {
     dailyGoalCents: asNullableInt(row.daily_goal_cents, 'daily_goal_cents'),
     weeklyGoalCents: asNullableInt(row.weekly_goal_cents, 'weekly_goal_cents'),
     goalBasis: basisRaw as GoalBasis,
+    weekStartDay: weekStartRaw as WeekStartDay,
     updatedAt,
   };
 }

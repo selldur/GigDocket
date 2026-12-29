@@ -42,6 +42,10 @@ interface MonthAccumulator {
  * Aggregates shifts by platform (case-insensitive trimmed key), preserving the
  * display casing from the most recently logged shift.
  *
+ * When a shift has multi-app `splits`, each leg is credited to its own platform
+ * with mileage and duration weighted proportionally by leg income share (or equal
+ * share when total shift pay is `$0`).
+ *
  * Rates (`dollarsPerMile`, `dollarsPerHour`) represent honest `Gross + Tips`.
  */
 export function computePlatformBreakdown(
@@ -49,17 +53,21 @@ export function computePlatformBreakdown(
 ): PlatformBreakdownItem[] {
   const buckets = new Map<string, PlatformAccumulator>();
 
-  for (const shift of shifts) {
-    const trimmed = shift.platform.trim();
-    if (trimmed.length === 0) {
-      continue;
-    }
+  const creditLeg = (
+    shift: Shift,
+    platformName: string,
+    grossCents: number,
+    tipsCents: number,
+    legMiles: number,
+    legDurationMinutes: number,
+    countShift: boolean,
+  ) => {
+    const trimmed = platformName.trim();
+    if (trimmed.length === 0) return;
 
     const key = trimmed.toLowerCase();
     const existing = buckets.get(key);
-    const miles = shift.endOdometer - shift.startOdometer;
-    const positiveMiles = miles > 0 ? miles : 0;
-    const incomeCents = shift.grossCents + shift.tipsCents;
+    const incomeCents = grossCents + tipsCents;
     const hasDuration =
       shift.durationMinutes !== null && shift.durationMinutes >= 0;
 
@@ -69,14 +77,14 @@ export function computePlatformBreakdown(
         latestDate: shift.shiftDate,
         latestCreatedAt: shift.createdAt,
         latestId: shift.id,
-        shiftCount: 1,
-        rawMiles: positiveMiles,
-        totalDurationMinutes: hasDuration ? (shift.durationMinutes ?? 0) : 0,
+        shiftCount: countShift ? 1 : 0,
+        rawMiles: legMiles,
+        totalDurationMinutes: hasDuration ? legDurationMinutes : 0,
         timedIncomeCents: hasDuration ? incomeCents : 0,
-        grossCents: shift.grossCents,
-        tipsCents: shift.tipsCents,
+        grossCents,
+        tipsCents,
       });
-      continue;
+      return;
     }
 
     if (
@@ -95,14 +103,62 @@ export function computePlatformBreakdown(
       existing.latestId = shift.id;
     }
 
-    existing.shiftCount += 1;
-    existing.rawMiles += positiveMiles;
-    existing.grossCents += shift.grossCents;
-    existing.tipsCents += shift.tipsCents;
+    if (countShift) existing.shiftCount += 1;
+    existing.rawMiles += legMiles;
+    existing.grossCents += grossCents;
+    existing.tipsCents += tipsCents;
     if (hasDuration) {
-      existing.totalDurationMinutes += shift.durationMinutes ?? 0;
+      existing.totalDurationMinutes += legDurationMinutes;
       existing.timedIncomeCents += incomeCents;
     }
+  };
+
+  for (const shift of shifts) {
+    const miles = shift.endOdometer - shift.startOdometer;
+    const positiveMiles = miles > 0 ? miles : 0;
+    const durationMinutes =
+      shift.durationMinutes !== null && shift.durationMinutes >= 0
+        ? shift.durationMinutes
+        : 0;
+
+    if (shift.splits && shift.splits.length > 0) {
+      const totalSplitIncome = shift.splits.reduce(
+        (sum, leg) => sum + leg.grossCents + leg.tipsCents,
+        0,
+      );
+      const seenInShift = new Set<string>();
+      for (const leg of shift.splits) {
+        const legIncome = leg.grossCents + leg.tipsCents;
+        const weight =
+          totalSplitIncome > 0
+            ? legIncome / totalSplitIncome
+            : 1 / shift.splits.length;
+        const key = leg.platform.trim().toLowerCase();
+        const isFirstForPlatform = key.length > 0 && !seenInShift.has(key);
+        if (isFirstForPlatform) seenInShift.add(key);
+
+        creditLeg(
+          shift,
+          leg.platform,
+          leg.grossCents,
+          leg.tipsCents,
+          positiveMiles * weight,
+          durationMinutes * weight,
+          isFirstForPlatform,
+        );
+      }
+      continue;
+    }
+
+    creditLeg(
+      shift,
+      shift.platform,
+      shift.grossCents,
+      shift.tipsCents,
+      positiveMiles,
+      durationMinutes,
+      true,
+    );
   }
 
   const items: PlatformBreakdownItem[] = [];

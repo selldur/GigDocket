@@ -316,6 +316,7 @@ describe('Offline queue & FIFO sync', () => {
           endOdometer: 135,
           grossCents: 3500,
           tipsCents: 0,
+          stopsCount: null,
           notes: '',
           startedAt: null,
           endedAt: null,

@@ -3,6 +3,7 @@ import type {
   Expense,
   ExpenseCategory,
   FuelFillupInterval,
+  WeekStartDay,
 } from '../api/types.js';
 import {
   EXPENSE_CATEGORY_LABELS,
@@ -42,6 +43,7 @@ interface ExpenseHistoryListProps {
   readonly dateError: string | null;
   readonly hasActiveFilters: boolean;
   readonly mpgPausedNote: string | null;
+  readonly weekStartDay: WeekStartDay;
   readonly onSearchChange: (next: string) => void;
   readonly onCategoryChange: (next: ExpenseCategory | '') => void;
   readonly onFromDateChange: (next: string) => void;
@@ -72,6 +74,7 @@ export function ExpenseHistoryList({
   dateError,
   hasActiveFilters,
   mpgPausedNote,
+  weekStartDay,
   onSearchChange,
   onCategoryChange,
   onFromDateChange,
@@ -110,6 +113,7 @@ export function ExpenseHistoryList({
         totalsSummaryText={`−${formatCents(filteredTotalCents)}`}
         totalsTone="negative"
         totalsNote={mpgPausedNote}
+        weekStartDay={weekStartDay}
         onSearchChange={onSearchChange}
         onSelectChange={(val) => onCategoryChange(val as ExpenseCategory | '')}
         onFromDateChange={onFromDateChange}

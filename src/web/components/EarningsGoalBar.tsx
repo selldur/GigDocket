@@ -9,7 +9,7 @@ interface EarningsGoalBarProps {
 }
 
 /**
- * Quiet progress bar displayed on `Today` and `7D` views when enabled.
+ * Quiet progress bar displayed on `Today` and `Week` views when enabled.
  * Fast-returns `null` with zero DOM/work when disabled or outside supported periods.
  */
 export function EarningsGoalBar({
@@ -38,7 +38,7 @@ export function EarningsGoalBar({
     return null;
   }
 
-  const periodLabel = period === 'today' ? 'Daily Goal' : '7-Day Goal';
+  const periodLabel = period === 'today' ? 'Daily Goal' : 'Weekly Goal';
   const basisLabel = preferences.goalBasis === 'net' ? 'Net' : 'Income';
 
   return (

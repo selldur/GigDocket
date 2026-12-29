@@ -104,7 +104,8 @@ export function computeFuelEconomy(
       pendingCents = 0;
       pendingPartialCount = 0;
     } else if (anchorOdo !== null && lastSeenOdo !== null) {
-      if (row.odometer > lastSeenOdo) {
+      // Allow same-odometer partial top-offs (e.g. split pump receipts) to merge cleanly.
+      if (row.odometer >= lastSeenOdo) {
         pendingGallons += row.fuelGallons;
         pendingCents += row.expense.amountCents;
         pendingPartialCount += 1;
@@ -130,7 +131,8 @@ export function computeFuelEconomy(
   for (const row of validPeriod) {
     if (!row.isFullTank) {
       if (anchorOdo !== null && lastSeenOdo !== null) {
-        if (row.odometer > lastSeenOdo) {
+        // Allow same-odometer partial top-offs (e.g. split pump receipts) to merge cleanly.
+        if (row.odometer >= lastSeenOdo) {
           pendingGallons += row.fuelGallons;
           pendingCents += row.expense.amountCents;
           pendingPartialCount += 1;

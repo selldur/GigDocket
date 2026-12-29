@@ -3,6 +3,7 @@ import type {
   GoalBasis,
   UpdatePreferencesInput,
   UserPreferences,
+  WeekStartDay,
 } from '../api/types.js';
 import { formatCents, parseDollarsToCents } from '../utils/format.js';
 
@@ -114,10 +115,36 @@ export function EarningsGoalSettingsCard({
 
   const subtitle = preferences.goalEnabled
     ? buildEarningsGoalSummary(preferences)
-    : 'Optional daily / 7-day target bar (off by default)';
+    : 'Optional daily / weekly target bar (off by default)';
 
   const content = (
     <>
+      <div className="goal-basis-row" style={{ marginBottom: 12, paddingBottom: 12, borderBottom: 'var(--hairline-width) solid var(--hairline)' }}>
+        <div>
+          <div className="row-title">Work Week</div>
+          <div className="row-sub">
+            {preferences.weekStartDay === 'sun' ? 'Sun–Sat' : 'Mon–Sun'} weekly views
+          </div>
+        </div>
+        <div
+          className="insights-chips"
+          role="group"
+          aria-label="Work week start day"
+        >
+          {(['mon', 'sun'] as readonly WeekStartDay[]).map((day) => (
+            <button
+              key={day}
+              type="button"
+              aria-pressed={preferences.weekStartDay === day}
+              className={`insights-chip ${preferences.weekStartDay === day ? 'active' : ''}`}
+              onClick={() => onUpdate({ weekStartDay: day })}
+            >
+              {day === 'mon' ? 'Mon–Sun' : 'Sun–Sat'}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="irs-row">
         <div>
           <div className="row-title">
@@ -162,7 +189,7 @@ export function EarningsGoalSettingsCard({
             </div>
 
             <div className="field">
-              <label htmlFor="goal-weekly-input">7-Day Target ($)</label>
+              <label htmlFor="goal-weekly-input">Weekly Target ($)</label>
               <input
                 id="goal-weekly-input"
                 className="tabular"
@@ -233,10 +260,10 @@ export function buildEarningsGoalSummary(prefs: UserPreferences): string {
     parts.push(`${formatCents(prefs.dailyGoalCents)}/day`);
   }
   if (prefs.weeklyGoalCents !== null && prefs.weeklyGoalCents > 0) {
-    parts.push(`${formatCents(prefs.weeklyGoalCents)}/7d`);
+    parts.push(`${formatCents(prefs.weeklyGoalCents)}/wk`);
   }
   if (parts.length === 0) {
-    return 'Set a daily or 7-day target below';
+    return 'Set a daily or weekly target below';
   }
   return `${parts.join(' · ')} (${prefs.goalBasis === 'net' ? 'Net' : 'Income'})`;
 }

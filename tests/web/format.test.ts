@@ -10,9 +10,12 @@ import {
   formatMiles,
   formatMpg,
   formatPricePerGallon,
+  formatShiftSplitsSummary,
   localDateFromIsoTimestamp,
   parseDecimalInput,
   parseDollarsToCents,
+  parseStopsInput,
+  startOfWeekIsoDate,
 } from '../../src/web/utils/format.js';
 
 describe('Web formatting & input parsing utils', () => {
@@ -68,5 +71,40 @@ describe('Web formatting & input parsing utils', () => {
     expect(anchoredDate).toBe('2026-12-28');
     const roundTripped = buildShiftTimestamps(anchoredDate!, '22:00', '01:30');
     expect(roundTripped).toEqual(initial);
+  });
+
+  it('computes startOfWeekIsoDate for Mon–Sun and Sun–Sat preferences across boundaries', () => {
+    // Sunday Dec 27, 2026
+    const sunday = new Date(2026, 11, 27, 12, 0, 0);
+    expect(startOfWeekIsoDate('mon', sunday)).toBe('2026-12-21');
+    expect(startOfWeekIsoDate('sun', sunday)).toBe('2026-12-27');
+
+    // Monday Dec 28, 2026
+    const monday = new Date(2026, 11, 28, 12, 0, 0);
+    expect(startOfWeekIsoDate('mon', monday)).toBe('2026-12-28');
+    expect(startOfWeekIsoDate('sun', monday)).toBe('2026-12-27');
+
+    // Wednesday Dec 30, 2026
+    const wednesday = new Date(2026, 11, 30, 12, 0, 0);
+    expect(startOfWeekIsoDate('mon', wednesday)).toBe('2026-12-28');
+    expect(startOfWeekIsoDate('sun', wednesday)).toBe('2026-12-27');
+  });
+
+  it('parses optional stops counts and formats split summaries', () => {
+    expect(parseStopsInput('')).toBeNull();
+    expect(parseStopsInput('  ')).toBeNull();
+    expect(parseStopsInput('0')).toBe(0);
+    expect(parseStopsInput('14')).toBe(14);
+    expect(parseStopsInput('-1')).toBe('invalid');
+    expect(parseStopsInput('3.5')).toBe('invalid');
+    expect(parseStopsInput('abc')).toBe('invalid');
+    expect(parseStopsInput('10001')).toBe('invalid');
+
+    expect(
+      formatShiftSplitsSummary([
+        { id: '1', platform: 'DoorDash', grossCents: 4000, tipsCents: 1500, sortOrder: 0 },
+        { id: '2', platform: 'Uber', grossCents: 2500, tipsCents: 500, sortOrder: 1 },
+      ]),
+    ).toBe('DoorDash $55.00 · Uber $30.00');
   });
 });

@@ -213,6 +213,20 @@ describe('computeSummary', () => {
       dollarsPerHour: null,
       fuel: emptyFuelEconomySummary(),
       platforms: [],
+      expenseBreakdown: {
+        byCategoryCents: {
+          fuel: 0,
+          maintenance: 0,
+          parking_tolls: 0,
+          insurance: 0,
+          supplies: 0,
+          phone: 0,
+          non_car: 0,
+          other: 0,
+        },
+        vehicleExpensesCents: 0,
+        nonVehicleExpensesCents: 0,
+      },
     });
   });
 
@@ -227,6 +241,7 @@ describe('computeSummary', () => {
         endOdometer: 130.5,
         grossCents: 5000,
         tipsCents: 1500,
+        stopsCount: null,
         notes: '',
         startedAt: null,
         endedAt: null,
@@ -243,6 +258,7 @@ describe('computeSummary', () => {
         endOdometer: 219.5,
         grossCents: 3500,
         tipsCents: 500,
+        stopsCount: null,
         notes: '',
         startedAt: null,
         endedAt: null,
@@ -286,6 +302,20 @@ describe('computeSummary', () => {
       netCents: 8500,
       dollarsPerMile: 1.7,
       dollarsPerHour: null,
+      expenseBreakdown: {
+        byCategoryCents: {
+          fuel: 2000,
+          maintenance: 0,
+          parking_tolls: 0,
+          insurance: 0,
+          supplies: 0,
+          phone: 0,
+          non_car: 0,
+          other: 0,
+        },
+        vehicleExpensesCents: 2000,
+        nonVehicleExpensesCents: 0,
+      },
       fuel: {
         fillUpCount: 1,
         fullTankCount: 1,

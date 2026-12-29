@@ -14,6 +14,7 @@ function makeShift(
     endOdometer: 1020,
     grossCents: 4000,
     tipsCents: 1000,
+    stopsCount: null,
     notes: '',
     startedAt: `${overrides.shiftDate}T10:00:00.000Z`,
     endedAt: `${overrides.shiftDate}T12:00:00.000Z`,
@@ -145,6 +146,37 @@ describe('computePlatformBreakdown', () => {
         dollarsPerHour: null,
       },
     ]);
+  });
+
+  it('attributes multi-app shift splits proportionally without double counting', () => {
+    const splitShift = makeShift({
+      id: 'split-1',
+      shiftDate: '2026-12-12',
+      platform: 'DoorDash + Uber',
+      startOdometer: 100,
+      endOdometer: 200, // 100 mi
+      grossCents: 7000,
+      tipsCents: 3000, // $100 total
+      durationMinutes: 200,
+      splits: [
+        { id: 'l1', platform: 'DoorDash', grossCents: 5000, tipsCents: 2500, sortOrder: 0 }, // 75%
+        { id: 'l2', platform: 'Uber', grossCents: 2000, tipsCents: 500, sortOrder: 1 }, // 25%
+      ],
+    });
+
+    const result = computePlatformBreakdown([splitShift]);
+    expect(result).toHaveLength(2);
+    expect(result[0]?.platform).toBe('DoorDash');
+    expect(result[0]?.totalIncomeCents).toBe(7500);
+    expect(result[0]?.totalMiles).toBe(75);
+    expect(result[0]?.totalDurationMinutes).toBe(150);
+    expect(result[0]?.shiftCount).toBe(1);
+
+    expect(result[1]?.platform).toBe('Uber');
+    expect(result[1]?.totalIncomeCents).toBe(2500);
+    expect(result[1]?.totalMiles).toBe(25);
+    expect(result[1]?.totalDurationMinutes).toBe(50);
+    expect(result[1]?.shiftCount).toBe(1);
   });
 });
 

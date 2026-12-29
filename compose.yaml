@@ -1,7 +1,7 @@
 services:
   gigdocket:
     build: .
-    image: gigdocket:0.2.0
+    image: gigdocket:0.3.0
     restart: unless-stopped
     env_file: .env
     ports:

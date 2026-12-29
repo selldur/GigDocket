@@ -75,6 +75,10 @@ export async function collapseOfflineShiftEnd(
     endOdometer: endPayload.endOdometer,
     grossCents: endPayload.grossCents,
     tipsCents: endPayload.tipsCents ?? 0,
+    ...(endPayload.stopsCount !== undefined ? { stopsCount: endPayload.stopsCount } : {}),
+    ...(endPayload.splits && endPayload.splits.length >= 2
+      ? { splits: endPayload.splits }
+      : {}),
     ...(combinedNotes ? { notes: combinedNotes } : {}),
     ...(startItem.payload.startedAt ? { startedAt: startItem.payload.startedAt } : {}),
     ...(endPayload.endedAt ? { endedAt: endPayload.endedAt } : {}),

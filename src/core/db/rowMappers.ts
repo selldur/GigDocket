@@ -88,6 +88,7 @@ export function asReceiptMimeType(value: unknown): ReceiptMimeType {
 
 /** Maps a SQLite `shifts` row into a domain `Shift`. */
 export function mapShiftRow(row: Record<string, unknown>): Shift {
+  const rawStops = asNullableNumber(row.stops_count, 'stops_count');
   return {
     id: asString(row.id, 'id'),
     userId: asString(row.user_id, 'user_id'),
@@ -97,6 +98,7 @@ export function mapShiftRow(row: Record<string, unknown>): Shift {
     endOdometer: asNumber(row.end_odometer, 'end_odometer'),
     grossCents: asNumber(row.gross_cents, 'gross_cents'),
     tipsCents: asNumber(row.tips_cents, 'tips_cents'),
+    stopsCount: rawStops === null ? null : Math.round(rawStops),
     notes: asString(row.notes, 'notes'),
     startedAt: asNullableString(row.started_at, 'started_at'),
     endedAt: asNullableString(row.ended_at, 'ended_at'),

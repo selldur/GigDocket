@@ -8,6 +8,7 @@ export type {
   EndShiftInput as EndShiftPayload,
   Expense,
   ExpenseCategory,
+  ExpenseCategoryBreakdown,
   ExpenseHistoryPage,
   FuelEconomySummary,
   FuelFillupInterval,
@@ -25,12 +26,15 @@ export type {
   Shift,
   ShiftFilteredTotals,
   ShiftHistoryPage,
+  ShiftSplit,
+  ShiftSplitInput,
   StartShiftInput as StartShiftPayload,
   TaxExportScope,
   TaxYearPreview,
   UpdateActiveShiftInput as UpdateActiveShiftPayload,
   UpdatePreferencesInput,
   UserPreferences,
+  WeekStartDay,
 } from '../../core/types.js';
 
 /** Response returned by GET /api/auth/status. */

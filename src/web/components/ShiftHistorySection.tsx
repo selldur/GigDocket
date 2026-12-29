@@ -6,7 +6,13 @@ import type {
   ShiftFilteredTotals,
   ToastPayload,
 } from '../api/types.js';
-import { formatCents, formatDuration, formatMiles } from '../utils/format.js';
+import {
+  formatCents,
+  formatDuration,
+  formatMiles,
+  formatShiftSplitsSummary,
+} from '../utils/format.js';
+import { loadCachedPreferences } from '../utils/goalPreferences.js';
 import { EditEntrySheet } from './EditEntrySheet.js';
 import { HistoryFilterBar } from './HistoryFilterBar.js';
 import { EditIcon, EmptyRoadIllustration, TrashIcon } from './Icons.js';
@@ -16,6 +22,7 @@ const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 250;
 
 interface ShiftHistorySectionProps {
+  readonly userId: string;
   readonly refreshToken: number;
   readonly reloadKey: number;
   readonly onChanged: (payload: string | ToastPayload) => void;
@@ -24,6 +31,7 @@ interface ShiftHistorySectionProps {
 
 /** Paginated, searchable, filterable Shift History list with Undo delete and Edit sheet. */
 export function ShiftHistorySection({
+  userId,
   refreshToken,
   reloadKey,
   onChanged,
@@ -191,6 +199,7 @@ export function ShiftHistorySection({
     });
   }
 
+  const weekStartDay = loadCachedPreferences(userId).weekStartDay;
   const remaining = Math.max(0, totalCount - shifts.length);
   const totalsSummaryText = `${formatCents(filteredTotals.totalIncomeCents)} · ${formatMiles(filteredTotals.totalMiles)} mi`;
 
@@ -217,6 +226,7 @@ export function ShiftHistorySection({
         matchNounPlural="shifts"
         totalsSummaryText={totalsSummaryText}
         totalsTone="positive"
+        weekStartDay={weekStartDay}
         onSearchChange={setSearchInput}
         onSelectChange={setPlatformFilter}
         onFromDateChange={setFromDate}
@@ -276,6 +286,8 @@ export function ShiftHistorySection({
                     <div className="row-sub tabular">
                       {shift.shiftDate} · {formatMiles(miles)} mi ({shift.startOdometer} → {shift.endOdometer})
                       {shift.durationMinutes !== null ? ` · ${formatDuration(shift.durationMinutes)}` : ''}
+                      {shift.stopsCount !== null ? ` · ${shift.stopsCount} ${shift.stopsCount === 1 ? 'stop' : 'stops'}` : ''}
+                      {shift.splits && shift.splits.length > 0 ? ` · ${formatShiftSplitsSummary(shift.splits)}` : ''}
                       {shift.notes ? ` · ${shift.notes}` : ''}
                     </div>
                   </div>

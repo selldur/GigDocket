@@ -174,6 +174,34 @@ const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 8,
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE shifts ADD COLUMN stops_count INTEGER CHECK(stops_count IS NULL OR stops_count >= 0);
+
+        ALTER TABLE user_preferences ADD COLUMN week_start_day TEXT NOT NULL DEFAULT 'mon'
+          CHECK(week_start_day IN ('mon', 'sun'));
+
+        CREATE TABLE IF NOT EXISTS shift_splits (
+          id TEXT PRIMARY KEY,
+          shift_id TEXT NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          platform TEXT NOT NULL,
+          gross_cents INTEGER NOT NULL CHECK(gross_cents >= 0),
+          tips_cents INTEGER NOT NULL DEFAULT 0 CHECK(tips_cents >= 0),
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_shift_splits_shift
+          ON shift_splits(shift_id, sort_order ASC);
+
+        CREATE INDEX IF NOT EXISTS idx_shift_splits_user_platform
+          ON shift_splits(user_id, platform COLLATE NOCASE);
+      `);
+    },
+  },
 ];
 
 /**

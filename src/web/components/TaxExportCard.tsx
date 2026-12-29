@@ -204,6 +204,12 @@ export function TaxExportCard({
               {formatCents(preview.summary.expensesCents)} expenses · Est. IRS{' '}
               {formatCents(estIrsCents)}
             </div>
+            {preview.summary.expenseBreakdown && (
+              <div className="row-sub tabular" style={{ marginTop: 4 }}>
+                Vehicle {formatCents(preview.summary.expenseBreakdown.vehicleExpensesCents)} ·{' '}
+                Non-Vehicle {formatCents(preview.summary.expenseBreakdown.nonVehicleExpensesCents)}
+              </div>
+            )}
           </>
         )}
       </div>

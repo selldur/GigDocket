@@ -1,7 +1,9 @@
 import { useId, useState } from 'react';
+import type { WeekStartDay } from '../api/types.js';
 import {
   daysAgoIsoDate,
   startOfMonthIsoDate,
+  startOfWeekIsoDate,
   startOfYearIsoDate,
   todayIsoDate,
 } from '../utils/format.js';
@@ -31,6 +33,7 @@ interface HistoryFilterBarProps {
   readonly totalsSummaryText: string | null;
   readonly totalsTone?: 'positive' | 'negative';
   readonly totalsNote?: string | null;
+  readonly weekStartDay?: WeekStartDay;
   readonly onSearchChange: (next: string) => void;
   readonly onSelectChange: (next: string) => void;
   readonly onFromDateChange: (next: string) => void;
@@ -39,10 +42,10 @@ interface HistoryFilterBarProps {
   readonly onClearAll: () => void;
 }
 
-type DatePresetKey = '7d' | '30d' | 'month' | 'ytd';
+type DatePresetKey = 'week' | '30d' | 'month' | 'ytd';
 
 const DATE_PRESETS: readonly { readonly key: DatePresetKey; readonly label: string }[] = [
-  { key: '7d', label: '7D' },
+  { key: 'week', label: 'Week' },
   { key: '30d', label: '30D' },
   { key: 'month', label: 'Month' },
   { key: 'ytd', label: 'YTD' },
@@ -67,6 +70,7 @@ export function HistoryFilterBar({
   totalsSummaryText,
   totalsTone,
   totalsNote,
+  weekStartDay = 'mon',
   onSearchChange,
   onSelectChange,
   onFromDateChange,
@@ -85,7 +89,7 @@ export function HistoryFilterBar({
   const drawerFilterCount =
     (selectValue ? 1 : 0) + (fromDate ? 1 : 0) + (toDate ? 1 : 0);
 
-  const activePreset = resolveActivePreset(fromDate, toDate);
+  const activePreset = resolveActivePreset(fromDate, toDate, weekStartDay);
 
   return (
     <section className="surface history-filter-card" aria-label={searchLabel}>
@@ -141,7 +145,7 @@ export function HistoryFilterBar({
                 aria-pressed={activePreset === preset.key}
                 className={`history-preset-btn ${activePreset === preset.key ? 'active' : ''}`}
                 onClick={() => {
-                  const range = getPresetRange(preset.key);
+                  const range = getPresetRange(preset.key, weekStartDay);
                   onApplyDatePreset(range.from, range.to);
                 }}
               >
@@ -214,18 +218,25 @@ export function HistoryFilterBar({
   );
 }
 
-function getPresetRange(preset: DatePresetKey): { from: string; to: string } {
+function getPresetRange(
+  preset: DatePresetKey,
+  weekStartDay: WeekStartDay,
+): { from: string; to: string } {
   const to = todayIsoDate();
-  if (preset === '7d') return { from: daysAgoIsoDate(6), to };
+  if (preset === 'week') return { from: startOfWeekIsoDate(weekStartDay), to };
   if (preset === '30d') return { from: daysAgoIsoDate(29), to };
   if (preset === 'month') return { from: startOfMonthIsoDate(), to };
   return { from: startOfYearIsoDate(), to };
 }
 
-function resolveActivePreset(fromDate: string, toDate: string): DatePresetKey | null {
+function resolveActivePreset(
+  fromDate: string,
+  toDate: string,
+  weekStartDay: WeekStartDay,
+): DatePresetKey | null {
   if (!fromDate || !toDate) return null;
   for (const preset of DATE_PRESETS) {
-    const range = getPresetRange(preset.key);
+    const range = getPresetRange(preset.key, weekStartDay);
     if (range.from === fromDate && range.to === toDate) {
       return preset.key;
     }

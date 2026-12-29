@@ -31,6 +31,7 @@ function makeShift(
     endOdometer: 1025.5,
     grossCents: 4500,
     tipsCents: 1250,
+    stopsCount: null,
     notes: '',
     startedAt: `${overrides.shiftDate}T10:00:00.000Z`,
     endedAt: `${overrides.shiftDate}T12:00:00.000Z`,
@@ -187,11 +188,16 @@ describe('CSV builders', () => {
     const s2 = makeShift({
       id: 's2',
       shiftDate: '2026-12-02',
-      platform: 'DoorDash',
+      platform: 'DoorDash + Uber',
       startOdometer: 1025.5,
       endOdometer: 1050.5,
       grossCents: 3000,
       tipsCents: 500,
+      stopsCount: 11,
+      splits: [
+        { id: 'sp1', platform: 'DoorDash', grossCents: 2000, tipsCents: 300, sortOrder: 0 },
+        { id: 'sp2', platform: 'Uber', grossCents: 1000, tipsCents: 200, sortOrder: 1 },
+      ],
       notes: '=HYPERLINK("https://evil.example")',
     });
     const s1 = makeShift({
@@ -211,12 +217,13 @@ describe('CSV builders', () => {
     const lines = csv.slice(1, -2).split(CRLF);
     expect(lines).toHaveLength(3);
     expect(lines[0]).toBe(
-      'Date,Platform,Start Time (UTC),End Time (UTC),Duration (min),Start Odometer,End Odometer,Miles,Gross (USD),Tips (USD),Total Pay (USD),Notes',
+      'Date,Platform,Start Time (UTC),End Time (UTC),Duration (min),Start Odometer,End Odometer,Miles,Gross (USD),Tips (USD),Total Pay (USD),Notes,Stops,Platform Splits',
     );
     expect(lines[1]).toBe(
-      '2026-12-01,Uber Eats,,,,1000,1025.5,25.5,45.00,12.50,57.50,"Rainy night, good tips"',
+      '2026-12-01,Uber Eats,,,,1000,1025.5,25.5,45.00,12.50,57.50,"Rainy night, good tips",,',
     );
     expect(lines[2]).toContain('"\'=HYPERLINK(""https://evil.example"")"');
+    expect(lines[2]).toContain(',11,DoorDash: $20.00 (+$3.00 tips); Uber: $10.00 (+$2.00 tips)');
   });
 
   it('buildExpensesCsv emits category labels, price/gal, full tank flag, and receipt path', () => {
@@ -278,16 +285,60 @@ describe('CSV builders', () => {
       makeExpense({
         id: 'e1',
         expenseDate: '2026-12-01',
+        category: 'fuel',
         amountCents: 3500,
         fuelGallons: 10,
       }),
+      makeExpense({
+        id: 'e2',
+        expenseDate: '2026-12-02',
+        category: 'parking_tolls',
+        amountCents: 1200,
+        odometer: null,
+        fuelGallons: null,
+        isFullTank: null,
+      }),
+      makeExpense({
+        id: 'e3',
+        expenseDate: '2026-12-03',
+        category: 'phone',
+        amountCents: 5500,
+        odometer: null,
+        fuelGallons: null,
+        isFullTank: null,
+      }),
+      makeExpense({
+        id: 'e4',
+        expenseDate: '2026-12-04',
+        category: 'supplies',
+        amountCents: 1850,
+        odometer: null,
+        fuelGallons: null,
+        isFullTank: null,
+      }),
     ];
     const summary = computeSummary(shifts, expenses);
+    expect(summary.expenseBreakdown.vehicleExpensesCents).toBe(4700);
+    expect(summary.expenseBreakdown.nonVehicleExpensesCents).toBe(7350);
+    expect(
+      summary.expenseBreakdown.vehicleExpensesCents +
+        summary.expenseBreakdown.nonVehicleExpensesCents,
+    ).toBe(summary.expensesCents);
 
     const withIrs = buildTaxSummaryCsv('2026', summary, 1, 70);
     expect(withIrs.startsWith(UTF8_BOM)).toBe(true);
     expect(withIrs).toContain('Tax Scope,2026');
     expect(withIrs).toContain('Total Miles,100');
+    expect(withIrs).toContain('Expense Category: Fuel (USD),35.00');
+    expect(withIrs).toContain('Expense Category: Maintenance (USD),0.00');
+    expect(withIrs).toContain('Expense Category: Parking & Tolls (USD),12.00');
+    expect(withIrs).toContain('Expense Category: Insurance (USD),0.00');
+    expect(withIrs).toContain('Expense Category: Supplies (USD),18.50');
+    expect(withIrs).toContain('Expense Category: Phone & Data (USD),55.00');
+    expect(withIrs).toContain('Expense Category: Non-Car Expense (USD),0.00');
+    expect(withIrs).toContain('Expense Category: Other (USD),0.00');
+    expect(withIrs).toContain('Vehicle Expenses Subtotal (USD),47.00');
+    expect(withIrs).toContain('Non-Vehicle Expenses Subtotal (USD),73.50');
     expect(withIrs).toContain('IRS Mileage Rate (USD/mi),0.70');
     expect(withIrs).toContain('Est. IRS Mileage Deduction (USD),70.00');
 

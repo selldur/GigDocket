@@ -11,7 +11,7 @@ import {
   buildShiftTimestamps,
   formatDuration,
   formatMiles,
-  parseDollarsToCents,
+  parseStopsInput,
   todayIsoDate,
 } from '../utils/format.js';
 import {
@@ -20,7 +20,11 @@ import {
   isNetworkError,
 } from '../utils/offlineQueue.js';
 import { DraftResumeBanner } from './DraftResumeBanner.js';
-import { PLATFORM_CHIPS } from './LiveShiftCard.js';
+import {
+  ShiftSplitsEditor,
+  validateShiftPayInput,
+  type SplitLegDraft,
+} from './ShiftSplitsEditor.js';
 
 const MISSED_DRAFT_SCOPE = 'shift_missed';
 
@@ -30,6 +34,8 @@ interface ShiftMissedDraft {
   readonly platform: string;
   readonly gross: string;
   readonly tips: string;
+  readonly stops: string;
+  readonly splitRows?: readonly SplitLegDraft[];
   readonly shiftDate: string;
   readonly dateTouched: boolean;
   readonly startTime: string;
@@ -57,6 +63,8 @@ export function MissedShiftForm({
   const [platform, setPlatform] = useState('Uber');
   const [gross, setGross] = useState('');
   const [tips, setTips] = useState('');
+  const [stops, setStops] = useState('');
+  const [splitRows, setSplitRows] = useState<SplitLegDraft[]>([]);
   const [shiftDate, setShiftDate] = useState(todayIsoDate);
   const [dateTouched, setDateTouched] = useState(false);
   const [startTime, setStartTime] = useState('');
@@ -89,6 +97,8 @@ export function MissedShiftForm({
       endOdo.trim() !== '' ||
       gross.trim() !== '' ||
       tips.trim() !== '' ||
+      stops.trim() !== '' ||
+      splitRows.length >= 2 ||
       startTime.trim() !== '' ||
       endTime.trim() !== '' ||
       notes.trim() !== '' ||
@@ -96,12 +106,12 @@ export function MissedShiftForm({
       platform !== 'Uber';
     if (dirty) {
       saveDraft<ShiftMissedDraft>(userId, MISSED_DRAFT_SCOPE, {
-        startOdo, endOdo, platform, gross, tips, shiftDate, dateTouched, startTime, endTime, notes,
+        startOdo, endOdo, platform, gross, tips, stops, splitRows, shiftDate, dateTouched, startTime, endTime, notes,
       });
     } else {
       clearDraft(userId, MISSED_DRAFT_SCOPE);
     }
-  }, [userId, hasUserEdited, startOdo, endOdo, platform, gross, tips, shiftDate, dateTouched, startTime, endTime, notes]);
+  }, [userId, hasUserEdited, startOdo, endOdo, platform, gross, tips, stops, splitRows, shiftDate, dateTouched, startTime, endTime, notes]);
 
   const parsedStart = startOdo.trim() === '' ? null : Number(startOdo);
   const parsedEnd = endOdo.trim() === '' ? null : Number(endOdo);
@@ -122,6 +132,8 @@ export function MissedShiftForm({
     setEndOdo('');
     setGross('');
     setTips('');
+    setStops('');
+    setSplitRows([]);
     setStartTime('');
     setEndTime('');
     setNotes('');
@@ -135,6 +147,8 @@ export function MissedShiftForm({
     setPlatform(typeof d.platform === 'string' && d.platform !== '' ? d.platform : 'Uber');
     setGross(typeof d.gross === 'string' ? d.gross : '');
     setTips(typeof d.tips === 'string' ? d.tips : '');
+    setStops(typeof d.stops === 'string' ? d.stops : '');
+    setSplitRows(Array.isArray(d.splitRows) ? [...d.splitRows] : []);
     if (typeof d.shiftDate === 'string' && d.shiftDate !== '') setShiftDate(d.shiftDate);
     setDateTouched(Boolean(d.dateTouched));
     setStartTime(typeof d.startTime === 'string' ? d.startTime : '');
@@ -164,10 +178,10 @@ export function MissedShiftForm({
       return setFormError('Enter both start and end odometer readings.');
     }
     if (parsedEnd <= parsedStart) return setFormError('End odometer must be greater than start odometer.');
-    const grossCents = parseDollarsToCents(gross);
-    if (grossCents === null) return setFormError('Enter a valid gross pay amount (e.g. 85.00).');
-    const tipsCents = tips.trim() === '' ? 0 : parseDollarsToCents(tips);
-    if (tipsCents === null) return setFormError('Enter a valid tips amount or leave it blank.');
+    const pay = validateShiftPayInput(platform, gross, tips, splitRows);
+    if (!pay.ok) return setFormError(pay.error);
+    const stopsCount = parseStopsInput(stops);
+    if (stopsCount === 'invalid') return setFormError('Enter a valid whole number of stops (0–10,000) or leave it blank.');
     const hasStart = startTime.trim() !== '';
     const hasEnd = endTime.trim() !== '';
     if (hasStart !== hasEnd) return setFormError('Enter both start and end time, or leave both blank.');
@@ -176,11 +190,13 @@ export function MissedShiftForm({
     setSaving(true);
     const payload: NewShiftPayload = {
       shiftDate,
-      platform: platform.trim(),
+      platform: pay.platform,
       startOdometer: parsedStart,
       endOdometer: parsedEnd,
-      grossCents,
-      tipsCents,
+      grossCents: pay.grossCents,
+      tipsCents: pay.tipsCents,
+      ...(stopsCount !== null ? { stopsCount } : {}),
+      ...(pay.splits ? { splits: pay.splits } : {}),
       notes: notes.trim() || undefined,
       ...(timestamps ? { startedAt: timestamps.startedAt, endedAt: timestamps.endedAt } : {}),
     };
@@ -233,28 +249,26 @@ export function MissedShiftForm({
             <span>{odoDelta <= 0 ? 'End must exceed start' : `${formatMiles(odoDelta)} mi`}</span>
           </div>
         )}
-        <div className="field">
-          <label htmlFor="shift-platform">Platform</label>
-          <div className="chip-row" role="group" aria-label="Quick platforms">
-            {PLATFORM_CHIPS.map((chip) => (
-              <button key={chip.value} type="button" aria-pressed={platform === chip.value} className={`chip ${platform === chip.value ? 'active' : ''}`} onClick={() => { setHasUserEdited(true); setPlatform(chip.value); }}>{chip.label}</button>
-            ))}
-          </div>
-          <input id="shift-platform" type="text" required maxLength={64} value={platform} onChange={(e) => { setHasUserEdited(true); setPlatform(e.target.value); }} placeholder="Platform name" />
-        </div>
+        <ShiftSplitsEditor
+          idPrefix="shift"
+          platform={platform}
+          gross={gross}
+          tips={tips}
+          splitRows={splitRows}
+          onPlatformChange={(v) => { setHasUserEdited(true); setPlatform(v); }}
+          onGrossChange={(v) => { setHasUserEdited(true); setGross(v); }}
+          onTipsChange={(v) => { setHasUserEdited(true); setTips(v); }}
+          onSplitRowsChange={(rows) => { setHasUserEdited(true); setSplitRows(rows); }}
+        />
         <div className="form-row-2">
           <div className="field">
-            <label htmlFor="shift-gross">Gross Pay ($)</label>
-            <input id="shift-gross" type="text" inputMode="decimal" autoComplete="off" required placeholder="0.00" value={gross} onChange={(e) => { setHasUserEdited(true); setGross(e.target.value); }} />
+            <label htmlFor="shift-date">Date</label>
+            <input id="shift-date" type="date" required value={shiftDate} onChange={(e) => { setHasUserEdited(true); setDateTouched(true); setShiftDate(e.target.value); }} />
           </div>
           <div className="field">
-            <label htmlFor="shift-tips">Tips ($)</label>
-            <input id="shift-tips" type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={tips} onChange={(e) => { setHasUserEdited(true); setTips(e.target.value); }} />
+            <label htmlFor="shift-stops">Stops (Optional)</label>
+            <input id="shift-stops" type="text" inputMode="numeric" autoComplete="off" placeholder="e.g. 14" value={stops} onChange={(e) => { setHasUserEdited(true); setStops(e.target.value); }} />
           </div>
-        </div>
-        <div className="field">
-          <label htmlFor="shift-date">Date</label>
-          <input id="shift-date" type="date" required value={shiftDate} onChange={(e) => { setHasUserEdited(true); setDateTouched(true); setShiftDate(e.target.value); }} />
         </div>
         <div className="form-row-2">
           <div className="field">

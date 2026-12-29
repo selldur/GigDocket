@@ -125,6 +125,90 @@ describe('History filtering & query validation', () => {
       };
       expect(expPage.totalCount).toBe(1);
       expect(expPage.filteredTotals.totalAmountCents).toBe(2500);
+
+      // Anchor expenses returned for fuel / unfiltered expense history pages.
+      await app.request('/api/expenses', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          expenseDate: '2026-11-20',
+          category: 'fuel',
+          amountCents: 3500,
+          odometer: 10000,
+          fuelGallons: 10,
+          isFullTank: true,
+        }),
+      });
+      await app.request('/api/expenses', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          expenseDate: '2026-12-05',
+          category: 'fuel',
+          amountCents: 2800,
+          odometer: 10240,
+          fuelGallons: 8,
+          isFullTank: true,
+        }),
+      });
+
+      const fuelPageRes = await app.request('/api/expenses?category=fuel&limit=1', {
+        headers: { Cookie: cookie },
+      });
+      expect(fuelPageRes.status).toBe(200);
+      const fuelPage = (await fuelPageRes.json()) as {
+        expenses: Array<{ expenseDate: string }>;
+        fuelAnchorExpenses?: Array<{ expenseDate: string; odometer: number }>;
+      };
+      expect(fuelPage.expenses).toHaveLength(1);
+      expect(fuelPage.expenses[0]?.expenseDate).toBe('2026-12-05');
+      expect(fuelPage.fuelAnchorExpenses).toHaveLength(1);
+      expect(fuelPage.fuelAnchorExpenses?.[0]?.odometer).toBe(10000);
+
+      // Shifts with stopsCount + multi-app splits round-trip on POST and filter by split platform.
+      const splitRes = await app.request('/api/shifts', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          shiftDate: '2026-12-06',
+          platform: 'DoorDash',
+          startOdometer: 200,
+          endOdometer: 250,
+          grossCents: 0,
+          tipsCents: 0,
+          stopsCount: 14,
+          splits: [
+            { platform: 'DoorDash', grossCents: 4000, tipsCents: 1500 },
+            { platform: 'Spark', grossCents: 3000, tipsCents: 500 },
+          ],
+        }),
+      });
+      expect(splitRes.status).toBe(201);
+      const created = (await splitRes.json()) as {
+        shift: {
+          platform: string;
+          grossCents: number;
+          tipsCents: number;
+          stopsCount: number | null;
+          splits?: Array<{ platform: string }>;
+        };
+      };
+      expect(created.shift.platform).toBe('DoorDash + Spark');
+      expect(created.shift.grossCents).toBe(7000);
+      expect(created.shift.tipsCents).toBe(2000);
+      expect(created.shift.stopsCount).toBe(14);
+      expect(created.shift.splits).toHaveLength(2);
+
+      const sparkFiltered = await app.request('/api/shifts?platform=Spark', {
+        headers: { Cookie: cookie },
+      });
+      expect(sparkFiltered.status).toBe(200);
+      const sparkPage = (await sparkFiltered.json()) as {
+        totalCount: number;
+        availablePlatforms: string[];
+      };
+      expect(sparkPage.totalCount).toBe(1);
+      expect(sparkPage.availablePlatforms).toContain('Spark');
     } finally {
       closeDatabase(db);
     }

@@ -61,6 +61,22 @@ export type ExpenseCategory =
   | 'non_car'
   | 'other';
 
+/** Individual platform pay leg attached to a multi-app shift. */
+export interface ShiftSplit {
+  readonly id: string;
+  readonly platform: string;
+  readonly grossCents: number;
+  readonly tipsCents: number;
+  readonly sortOrder: number;
+}
+
+/** Validated input for a single platform pay leg on a multi-app shift. */
+export interface ShiftSplitInput {
+  readonly platform: string;
+  readonly grossCents: number;
+  readonly tipsCents?: number;
+}
+
 /** Persisted shift record with integer-cent money fields. */
 export interface Shift {
   readonly id: string;
@@ -71,6 +87,8 @@ export interface Shift {
   readonly endOdometer: number;
   readonly grossCents: number;
   readonly tipsCents: number;
+  readonly stopsCount: number | null;
+  readonly splits?: readonly ShiftSplit[];
   readonly notes: string;
   readonly startedAt: string | null;
   readonly endedAt: string | null;
@@ -127,6 +145,7 @@ export interface ExpenseHistoryPage {
   readonly hasMore: boolean;
   readonly nextOffset: number | null;
   readonly filteredTotals: ExpenseFilteredTotals;
+  readonly fuelAnchorExpenses?: readonly Expense[];
 }
 
 /** Validated input for creating a new shift. */
@@ -137,6 +156,8 @@ export interface NewShiftInput {
   readonly endOdometer: number;
   readonly grossCents: number;
   readonly tipsCents?: number;
+  readonly stopsCount?: number | null;
+  readonly splits?: readonly ShiftSplitInput[];
   readonly notes?: string;
   readonly startedAt?: string;
   readonly endedAt?: string;
@@ -171,6 +192,8 @@ export interface EndShiftInput {
   readonly platform: string;
   readonly grossCents: number;
   readonly tipsCents?: number;
+  readonly stopsCount?: number | null;
+  readonly splits?: readonly ShiftSplitInput[];
   readonly notes?: string;
   readonly endedAt?: string;
   readonly shiftDate?: string;
@@ -315,6 +338,13 @@ export interface MonthlyTrendsSummary {
   readonly hasMultipleMonths: boolean;
 }
 
+/** Per-category and Vehicle vs. Non-Vehicle expense subtotals for tax reporting. */
+export interface ExpenseCategoryBreakdown {
+  readonly byCategoryCents: Readonly<Record<ExpenseCategory, number>>;
+  readonly vehicleExpensesCents: number;
+  readonly nonVehicleExpensesCents: number;
+}
+
 /** Aggregated earnings, mileage, duration, and net summary for a period. */
 export interface PeriodSummary {
   readonly shiftCount: number;
@@ -330,6 +360,7 @@ export interface PeriodSummary {
   readonly dollarsPerHour: number | null;
   readonly fuel: FuelEconomySummary;
   readonly platforms: readonly PlatformBreakdownItem[];
+  readonly expenseBreakdown: ExpenseCategoryBreakdown;
 }
 
 /** Supported structured logging levels. */
@@ -389,12 +420,16 @@ export interface AppLogger {
 /** Metric basis used when measuring progress toward an earnings goal. */
 export type GoalBasis = 'income' | 'net';
 
+/** Preferred start day for weekly dashboard views and filter presets. */
+export type WeekStartDay = 'mon' | 'sun';
+
 /** Per-user preferences synced across devices in SQLite. */
 export interface UserPreferences {
   readonly goalEnabled: boolean;
   readonly dailyGoalCents: number | null;
   readonly weeklyGoalCents: number | null;
   readonly goalBasis: GoalBasis;
+  readonly weekStartDay: WeekStartDay;
   readonly updatedAt: string | null;
 }
 
@@ -404,6 +439,7 @@ export interface UpdatePreferencesInput {
   readonly dailyGoalCents?: number | null;
   readonly weeklyGoalCents?: number | null;
   readonly goalBasis?: GoalBasis;
+  readonly weekStartDay?: WeekStartDay;
 }
 
 /** Computed progress snapshot for an earnings goal progress bar. */

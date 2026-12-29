@@ -1,4 +1,4 @@
-import type { ExpenseCategory } from '../api/types.js';
+import type { ExpenseCategory, ShiftSplit, WeekStartDay } from '../api/types.js';
 
 /** Default IRS standard mileage rate fallback (70 cents/mile). */
 export const DEFAULT_IRS_RATE_CENTS = 70;
@@ -187,6 +187,43 @@ export function daysAgoIsoDate(days: number): string {
   const date = new Date();
   date.setDate(date.getDate() - Math.max(0, Math.floor(days)));
   return toLocalIsoDate(date);
+}
+
+/**
+ * Return the first day of the local calendar week containing `now` as `YYYY-MM-DD`.
+ * Supports Monday-start (`Mon–Sun`, default) and Sunday-start (`Sun–Sat`).
+ */
+export function startOfWeekIsoDate(
+  weekStartDay: WeekStartDay = 'mon',
+  now: Date = new Date(),
+): string {
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayOfWeek = date.getDay(); // 0 = Sun, 1 = Mon, ..., 6 = Sat
+  const diff = weekStartDay === 'sun' ? dayOfWeek : (dayOfWeek + 6) % 7;
+  date.setDate(date.getDate() - diff);
+  return toLocalIsoDate(date);
+}
+
+/**
+ * Parse an optional non-negative whole-number stops input (`0..10000`).
+ * Returns `null` when blank, an integer when valid, or `'invalid'` otherwise.
+ */
+export function parseStopsInput(raw: string): number | null | 'invalid' {
+  const trimmed = raw.trim();
+  if (trimmed === '') return null;
+  if (!/^\d+$/.test(trimmed)) return 'invalid';
+  const parsed = Number(trimmed);
+  if (!Number.isInteger(parsed) || parsed < 0 || parsed > 10_000) {
+    return 'invalid';
+  }
+  return parsed;
+}
+
+/** Format a compact readable summary of multi-app shift pay splits. */
+export function formatShiftSplitsSummary(splits: readonly ShiftSplit[]): string {
+  return splits
+    .map((leg) => `${leg.platform} ${formatCents(leg.grossCents + leg.tipsCents)}`)
+    .join(' · ');
 }
 
 /** Return the first day of the current local month as `YYYY-MM-DD`. */

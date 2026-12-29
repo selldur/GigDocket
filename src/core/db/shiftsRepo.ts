@@ -2,11 +2,17 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { NewShiftInput, Shift } from '../types.js';
 import { computeDurationMinutes, newShiftSchema } from '../validation.js';
+import { withTransaction } from './client.js';
 import {
   buildListFilter,
   mapShiftRow,
   type ListFilterOptions,
 } from './rowMappers.js';
+import {
+  attachSplitsToShifts,
+  normalizeShiftSplitsInput,
+  replaceShiftSplits,
+} from './shiftSplitsRepo.js';
 
 /** Validates and inserts a shift owned by `userId`. */
 export function createShift(
@@ -17,7 +23,13 @@ export function createShift(
   const parsed = newShiftSchema.parse(input);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const tipsCents = parsed.tipsCents ?? 0;
+  const normalized = normalizeShiftSplitsInput(
+    parsed.platform,
+    parsed.grossCents,
+    parsed.tipsCents ?? 0,
+    parsed.splits,
+  );
+  const stopsCount = parsed.stopsCount ?? null;
   const notes = parsed.notes ?? '';
   const startedAt = parsed.startedAt ?? null;
   const endedAt = parsed.endedAt ?? null;
@@ -26,38 +38,44 @@ export function createShift(
       ? computeDurationMinutes(startedAt, endedAt)
       : null;
 
-  db.prepare(
-    `INSERT INTO shifts (
-      id, user_id, shift_date, platform, start_odometer, end_odometer,
-      gross_cents, tips_cents, notes, started_at, ended_at, duration_minutes,
-      created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    id,
-    userId,
-    parsed.shiftDate,
-    parsed.platform,
-    parsed.startOdometer,
-    parsed.endOdometer,
-    parsed.grossCents,
-    tipsCents,
-    notes,
-    startedAt,
-    endedAt,
-    durationMinutes,
-    now,
-    now,
-  );
+  const createdSplits = withTransaction(db, () => {
+    db.prepare(
+      `INSERT INTO shifts (
+        id, user_id, shift_date, platform, start_odometer, end_odometer,
+        gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+        created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      userId,
+      parsed.shiftDate,
+      normalized.platform,
+      parsed.startOdometer,
+      parsed.endOdometer,
+      normalized.grossCents,
+      normalized.tipsCents,
+      stopsCount,
+      notes,
+      startedAt,
+      endedAt,
+      durationMinutes,
+      now,
+      now,
+    );
+    return replaceShiftSplits(db, userId, id, normalized.splits, now);
+  });
 
   return {
     id,
     userId,
     shiftDate: parsed.shiftDate,
-    platform: parsed.platform,
+    platform: normalized.platform,
     startOdometer: parsed.startOdometer,
     endOdometer: parsed.endOdometer,
-    grossCents: parsed.grossCents,
-    tipsCents,
+    grossCents: normalized.grossCents,
+    tipsCents: normalized.tipsCents,
+    stopsCount,
+    ...(createdSplits.length > 0 ? { splits: createdSplits } : {}),
     notes,
     startedAt,
     endedAt,
@@ -81,14 +99,15 @@ export function listShifts(
 
   const sql = `
     SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
-           gross_cents, tips_cents, notes, started_at, ended_at, duration_minutes,
+           gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
            created_at, updated_at
     FROM shifts
     WHERE ${whereSql}
     ORDER BY shift_date DESC, created_at DESC${limitSql}
   `;
 
-  return db.prepare(sql).all(...params).map(mapShiftRow);
+  const shifts = db.prepare(sql).all(...params).map(mapShiftRow);
+  return attachSplitsToShifts(db, userId, shifts);
 }
 
 /** Validates and updates a shift owned by `userId`. Returns null if not found. */
@@ -100,7 +119,13 @@ export function updateShift(
 ): Shift | null {
   const parsed = newShiftSchema.parse(input);
   const now = new Date().toISOString();
-  const tipsCents = parsed.tipsCents ?? 0;
+  const normalized = normalizeShiftSplitsInput(
+    parsed.platform,
+    parsed.grossCents,
+    parsed.tipsCents ?? 0,
+    parsed.splits,
+  );
+  const stopsCount = parsed.stopsCount ?? null;
   const notes = parsed.notes ?? '';
   const startedAt = parsed.startedAt ?? null;
   const endedAt = parsed.endedAt ?? null;
@@ -109,44 +134,57 @@ export function updateShift(
       ? computeDurationMinutes(startedAt, endedAt)
       : null;
 
-  const result = db
-    .prepare(
-      `UPDATE shifts
-       SET shift_date = ?, platform = ?, start_odometer = ?, end_odometer = ?,
-           gross_cents = ?, tips_cents = ?, notes = ?,
-           started_at = ?, ended_at = ?, duration_minutes = ?, updated_at = ?
-       WHERE id = ? AND user_id = ?`,
-    )
-    .run(
-      parsed.shiftDate,
-      parsed.platform,
-      parsed.startOdometer,
-      parsed.endOdometer,
-      parsed.grossCents,
-      tipsCents,
-      notes,
-      startedAt,
-      endedAt,
-      durationMinutes,
-      now,
-      shiftId,
+  return withTransaction<Shift | null>(db, () => {
+    const result = db
+      .prepare(
+        `UPDATE shifts
+         SET shift_date = ?, platform = ?, start_odometer = ?, end_odometer = ?,
+             gross_cents = ?, tips_cents = ?, stops_count = ?, notes = ?,
+             started_at = ?, ended_at = ?, duration_minutes = ?, updated_at = ?
+         WHERE id = ? AND user_id = ?`,
+      )
+      .run(
+        parsed.shiftDate,
+        normalized.platform,
+        parsed.startOdometer,
+        parsed.endOdometer,
+        normalized.grossCents,
+        normalized.tipsCents,
+        stopsCount,
+        notes,
+        startedAt,
+        endedAt,
+        durationMinutes,
+        now,
+        shiftId,
+        userId,
+      );
+
+    if (Number(result.changes) === 0) {
+      return null;
+    }
+
+    const updatedSplits = replaceShiftSplits(
+      db,
       userId,
+      shiftId,
+      normalized.splits,
+      now,
     );
 
-  if (Number(result.changes) === 0) {
-    return null;
-  }
-
-  const row = db
-    .prepare(
-      `SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
-              gross_cents, tips_cents, notes, started_at, ended_at, duration_minutes,
-              created_at, updated_at
-       FROM shifts
-       WHERE id = ? AND user_id = ?`,
-    )
-    .get(shiftId, userId);
-  return row ? mapShiftRow(row) : null;
+    const row = db
+      .prepare(
+        `SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
+                gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
+                created_at, updated_at
+         FROM shifts
+         WHERE id = ? AND user_id = ?`,
+      )
+      .get(shiftId, userId);
+    if (!row) return null;
+    const shift = mapShiftRow(row);
+    return updatedSplits.length > 0 ? { ...shift, splits: updatedSplits } : shift;
+  });
 }
 
 /** Deletes a shift only if it belongs to `userId`. Returns true when deleted. */

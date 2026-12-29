@@ -2,6 +2,10 @@ import {
   formatDuration,
   type BuiltShiftTimestamps,
 } from '../utils/format.js';
+import {
+  ShiftSplitsEditor,
+  type SplitLegDraft,
+} from './ShiftSplitsEditor.js';
 
 interface EditShiftFieldsProps {
   readonly startOdo: string;
@@ -9,6 +13,8 @@ interface EditShiftFieldsProps {
   readonly platform: string;
   readonly gross: string;
   readonly tips: string;
+  readonly stops: string;
+  readonly splitRows: readonly SplitLegDraft[];
   readonly shiftDate: string;
   readonly startTime: string;
   readonly endTime: string;
@@ -18,6 +24,8 @@ interface EditShiftFieldsProps {
   readonly onPlatformChange: (value: string) => void;
   readonly onGrossChange: (value: string) => void;
   readonly onTipsChange: (value: string) => void;
+  readonly onStopsChange: (value: string) => void;
+  readonly onSplitRowsChange: (rows: SplitLegDraft[]) => void;
   readonly onShiftDateChange: (value: string) => void;
   readonly onStartTimeChange: (value: string) => void;
   readonly onEndTimeChange: (value: string) => void;
@@ -30,6 +38,8 @@ export function EditShiftFields({
   platform,
   gross,
   tips,
+  stops,
+  splitRows,
   shiftDate,
   startTime,
   endTime,
@@ -39,6 +49,8 @@ export function EditShiftFields({
   onPlatformChange,
   onGrossChange,
   onTipsChange,
+  onStopsChange,
+  onSplitRowsChange,
   onShiftDateChange,
   onStartTimeChange,
   onEndTimeChange,
@@ -70,51 +82,42 @@ export function EditShiftFields({
         </div>
       </div>
 
-      <div className="field">
-        <label htmlFor="edit-platform">Platform</label>
-        <input
-          id="edit-platform"
-          type="text"
-          required
-          maxLength={64}
-          value={platform}
-          onChange={(e) => onPlatformChange(e.target.value)}
-        />
-      </div>
+      <ShiftSplitsEditor
+        idPrefix="edit-shift"
+        platform={platform}
+        gross={gross}
+        tips={tips}
+        splitRows={splitRows}
+        showQuickChips={false}
+        onPlatformChange={onPlatformChange}
+        onGrossChange={onGrossChange}
+        onTipsChange={onTipsChange}
+        onSplitRowsChange={onSplitRowsChange}
+      />
 
       <div className="form-row-2">
         <div className="field">
-          <label htmlFor="edit-gross">Gross Pay ($)</label>
+          <label htmlFor="edit-shift-date">Date</label>
           <input
-            id="edit-gross"
-            type="text"
-            inputMode="decimal"
+            id="edit-shift-date"
+            type="date"
             required
-            value={gross}
-            onChange={(e) => onGrossChange(e.target.value)}
+            value={shiftDate}
+            onChange={(e) => onShiftDateChange(e.target.value)}
           />
         </div>
         <div className="field">
-          <label htmlFor="edit-tips">Tips ($)</label>
+          <label htmlFor="edit-shift-stops">Stops (Optional)</label>
           <input
-            id="edit-tips"
+            id="edit-shift-stops"
             type="text"
-            inputMode="decimal"
-            value={tips}
-            onChange={(e) => onTipsChange(e.target.value)}
+            inputMode="numeric"
+            autoComplete="off"
+            placeholder="e.g. 14"
+            value={stops}
+            onChange={(e) => onStopsChange(e.target.value)}
           />
         </div>
-      </div>
-
-      <div className="field">
-        <label htmlFor="edit-shift-date">Date</label>
-        <input
-          id="edit-shift-date"
-          type="date"
-          required
-          value={shiftDate}
-          onChange={(e) => onShiftDateChange(e.target.value)}
-        />
       </div>
 
       <div className="form-row-2">

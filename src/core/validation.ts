@@ -13,6 +13,9 @@ import type {
 /** Allowed earnings goal basis literals shared by validation and repositories. */
 export const GOAL_BASES = ['income', 'net'] as const;
 
+/** Allowed work-week start day literals shared by validation and repositories. */
+export const WEEK_START_DAYS = ['mon', 'sun'] as const;
+
 /** Allowed expense category literals shared by runtime validation and repositories. */
 export const EXPENSE_CATEGORIES = [
   'fuel',
@@ -64,6 +67,39 @@ export const passwordSchema = z
   .min(12, 'Password must be at least 12 characters')
   .max(128, 'Password must be at most 128 characters');
 
+/** Validates an individual platform pay split leg on a multi-app shift. */
+export const shiftSplitInputSchema = z.object({
+  platform: z
+    .string()
+    .trim()
+    .min(1, 'Split platform is required')
+    .max(64, 'Split platform must be at most 64 characters'),
+  grossCents: z
+    .number()
+    .int('Split gross pay must be an integer number of cents')
+    .min(0, 'Split gross pay cannot be negative')
+    .max(100_000_000, 'Split gross pay is out of range'),
+  tipsCents: z
+    .number()
+    .int('Split tips must be an integer number of cents')
+    .min(0, 'Split tips cannot be negative')
+    .max(100_000_000, 'Split tips are out of range')
+    .optional(),
+});
+
+const stopsCountSchema = z
+  .number()
+  .int('Stops must be a whole number')
+  .min(0, 'Stops cannot be negative')
+  .max(10_000, 'Stops is out of range')
+  .nullable()
+  .optional();
+
+const shiftSplitsArraySchema = z
+  .array(shiftSplitInputSchema)
+  .max(10, 'At most 10 app splits are allowed per shift')
+  .optional();
+
 /** Validates a new shift payload, enforcing endOdometer > startOdometer and integer cents. */
 export const newShiftSchema: z.ZodType<NewShiftInput> = z
   .object({
@@ -94,6 +130,8 @@ export const newShiftSchema: z.ZodType<NewShiftInput> = z
       .min(0, 'Tips cannot be negative')
       .max(100_000_000, 'Tips are out of range')
       .optional(),
+    stopsCount: stopsCountSchema,
+    splits: shiftSplitsArraySchema,
     notes: z
       .string()
       .trim()
@@ -179,6 +217,8 @@ export const endShiftSchema: z.ZodType<EndShiftInput> = z.object({
     .min(0, 'Tips cannot be negative')
     .max(100_000_000, 'Tips are out of range')
     .optional(),
+  stopsCount: stopsCountSchema,
+  splits: shiftSplitsArraySchema,
   notes: z
     .string()
     .trim()
@@ -278,13 +318,15 @@ export const updatePreferencesSchema: z.ZodType<UpdatePreferencesInput> = z
       .nullable()
       .optional(),
     goalBasis: z.enum(GOAL_BASES).optional(),
+    weekStartDay: z.enum(WEEK_START_DAYS).optional(),
   })
   .refine(
     (data) =>
       data.goalEnabled !== undefined ||
       data.dailyGoalCents !== undefined ||
       data.weeklyGoalCents !== undefined ||
-      data.goalBasis !== undefined,
+      data.goalBasis !== undefined ||
+      data.weekStartDay !== undefined,
     'At least one preference field is required',
   );
 

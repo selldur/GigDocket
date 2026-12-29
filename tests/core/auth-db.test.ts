@@ -54,7 +54,7 @@ describe('SQLite migrations & corrupt DB recovery', () => {
       const versionRow = result.db
         .prepare('SELECT MAX(version) AS v FROM schema_migrations')
         .get() as { v: number } | undefined;
-      expect(versionRow?.v).toBe(7);
+      expect(versionRow?.v).toBe(8);
 
       const tables = result.db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -67,6 +67,7 @@ describe('SQLite migrations & corrupt DB recovery', () => {
           'invites',
           'sessions',
           'shifts',
+          'shift_splits',
           'active_shifts',
           'expenses',
           'receipts',
@@ -83,6 +84,8 @@ describe('SQLite migrations & corrupt DB recovery', () => {
       expect(indexes).toEqual(
         expect.arrayContaining([
           'idx_shifts_user_date',
+          'idx_shift_splits_shift',
+          'idx_shift_splits_user_platform',
           'idx_expenses_user_date',
           'idx_sessions_user',
           'idx_sessions_expires',
@@ -113,7 +116,7 @@ describe('SQLite migrations & corrupt DB recovery', () => {
       const versionRow = result.db
         .prepare('SELECT MAX(version) AS v FROM schema_migrations')
         .get() as { v: number } | undefined;
-      expect(versionRow?.v).toBe(7);
+      expect(versionRow?.v).toBe(8);
     } finally {
       closeDatabase(result.db);
     }

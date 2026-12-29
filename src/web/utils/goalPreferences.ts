@@ -2,14 +2,16 @@ import type {
   GoalBasis,
   UpdatePreferencesInput,
   UserPreferences,
+  WeekStartDay,
 } from '../api/types.js';
 
-/** Default goal preferences used before the server responds or when unset. */
+/** Default goal and calendar preferences used before the server responds or when unset. */
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   goalEnabled: false,
   dailyGoalCents: null,
   weeklyGoalCents: null,
   goalBasis: 'income',
+  weekStartDay: 'mon',
   updatedAt: null,
 };
 
@@ -77,6 +79,9 @@ export function mergePreferences(
       ? { weeklyGoalCents: patch.weeklyGoalCents }
       : {}),
     ...(patch.goalBasis !== undefined ? { goalBasis: patch.goalBasis } : {}),
+    ...(patch.weekStartDay !== undefined
+      ? { weekStartDay: patch.weekStartDay }
+      : {}),
   });
 }
 
@@ -88,11 +93,13 @@ export function normalizePreferences(
     return DEFAULT_USER_PREFERENCES;
   }
   const goalBasis: GoalBasis = input.goalBasis === 'net' ? 'net' : 'income';
+  const weekStartDay: WeekStartDay = input.weekStartDay === 'sun' ? 'sun' : 'mon';
   return {
     goalEnabled: Boolean(input.goalEnabled),
     dailyGoalCents: sanitizeGoalCents(input.dailyGoalCents),
     weeklyGoalCents: sanitizeGoalCents(input.weeklyGoalCents),
     goalBasis,
+    weekStartDay,
     updatedAt: typeof input.updatedAt === 'string' ? input.updatedAt : null,
   };
 }

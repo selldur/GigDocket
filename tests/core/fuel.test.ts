@@ -296,4 +296,98 @@ describe('computeFuelEconomy', () => {
     expect(res.summary.avgMpg).toBeNull();
     expect(res.summary.fuelCostPerMile).toBeNull();
   });
+
+  it('merges same-odometer partial top-offs instead of dropping the anchor chain', () => {
+    const f1 = makeFuelExpense({
+      id: 'f1',
+      expenseDate: '2026-12-01',
+      amountCents: 3500,
+      odometer: 10000,
+      fuelGallons: 10,
+      isFullTank: true,
+    });
+    const p1 = makeFuelExpense({
+      id: 'p1',
+      expenseDate: '2026-12-03',
+      amountCents: 1000,
+      odometer: 10150,
+      fuelGallons: 3,
+      isFullTank: false,
+      createdAt: '2026-12-03T10:00:00.000Z',
+    });
+    const p2SameOdo = makeFuelExpense({
+      id: 'p2',
+      expenseDate: '2026-12-03',
+      amountCents: 700,
+      odometer: 10150, // Same odometer split receipt / top-off
+      fuelGallons: 2,
+      isFullTank: false,
+      createdAt: '2026-12-03T10:05:00.000Z',
+    });
+    const f2 = makeFuelExpense({
+      id: 'f2',
+      expenseDate: '2026-12-06',
+      amountCents: 2100,
+      odometer: 10360, // 360 mi / (3 + 2 + 7 = 12 gal) = 30.0 MPG
+      fuelGallons: 7,
+      isFullTank: true,
+    });
+
+    const res = computeFuelEconomy([f1, p1, p2SameOdo, f2]);
+    expect(res.summary.intervalCount).toBe(1);
+    expect(res.summary.avgMpg).toBe(30);
+    expect(res.intervalsByExpenseId.get('f2')).toEqual({
+      expenseId: 'f2',
+      miles: 360,
+      gallons: 12,
+      costCents: 3800,
+      mpg: 30,
+      costPerMile: 0.106,
+      mergedPartialCount: 2,
+    });
+  });
+
+  it('supports same-odometer partial top-offs in anchorExpenses before a history page', () => {
+    const priorFull = makeFuelExpense({
+      id: 'a1',
+      expenseDate: '2026-11-20',
+      amountCents: 3000,
+      odometer: 20000,
+      fuelGallons: 9,
+      isFullTank: true,
+    });
+    const priorPartialA = makeFuelExpense({
+      id: 'a2',
+      expenseDate: '2026-11-25',
+      amountCents: 1000,
+      odometer: 20100,
+      fuelGallons: 3,
+      isFullTank: false,
+      createdAt: '2026-11-25T09:00:00.000Z',
+    });
+    const priorPartialB = makeFuelExpense({
+      id: 'a3',
+      expenseDate: '2026-11-25',
+      amountCents: 700,
+      odometer: 20100, // Same odometer as a2
+      fuelGallons: 2,
+      isFullTank: false,
+      createdAt: '2026-11-25T09:05:00.000Z',
+    });
+    const pageFirstFull = makeFuelExpense({
+      id: 'p1',
+      expenseDate: '2026-12-01',
+      amountCents: 1800,
+      odometer: 20300, // 300 mi / (3 + 2 + 5 = 10 gal) = 30.0 MPG
+      fuelGallons: 5,
+      isFullTank: true,
+    });
+
+    const res = computeFuelEconomy(
+      [pageFirstFull],
+      [priorFull, priorPartialA, priorPartialB],
+    );
+    expect(res.intervalsByExpenseId.get('p1')?.mpg).toBe(30);
+    expect(res.intervalsByExpenseId.get('p1')?.mergedPartialCount).toBe(2);
+  });
 });

@@ -26,7 +26,7 @@
 ## ✨ Highlights
 
 - **Clean Native iOS PWA** — Apple Health / Wallet-inspired grouped canvas (`#F2F2F7` light / `#000000` OLED dark), Floating Pill Tab Bar, Live Shift Dynamic Pill banner, true iOS Bottom Sheets, and tabular numerals.
-- **Full Driver Ledger & Offline Sync** — Live Shift timer + Missed Log (always-blank odometer on entry), fuel MPG with full/partial fill-ups, compressed receipts, earnings goals, inline SVG trends, IRS estimate, CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
+- **Full Driver Ledger & Offline Sync** — Live Shift timer + Missed Log (always-blank odometer on entry), optional multi-app shift pay splits and stops count, custom work-week (`Mon–Sun` / `Sun–Sat`), fuel MPG with full/partial & same-odo top-offs, compressed receipts, earnings goals, inline SVG trends, IRS estimate, Schedule C CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
 - **Closed Invite-Only Security** — Server-side SQLite sessions (`node:sqlite`), `scrypt` password hashing, IP + account login rate limiting, and strict `APP_ORIGIN` CSRF checks.
 - **Privacy-First** — Zero telemetry, single SQLite file, and Zero-Leak scrubbed diagnostics via `/diag` and `--diagnostics`.
 

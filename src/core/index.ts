@@ -12,6 +12,7 @@ export * from './db/schema.js';
 export * from './db/client.js';
 export type { ListFilterOptions } from './db/rowMappers.js';
 export * from './db/shiftsRepo.js';
+export * from './db/shiftSplitsRepo.js';
 export * from './db/activeShiftsRepo.js';
 export * from './db/expensesRepo.js';
 export * from './db/receiptsRepo.js';

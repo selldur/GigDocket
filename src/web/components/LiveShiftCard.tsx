@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
 import type { ActiveShift, ToastPayload } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
-import { formatElapsed, formatLocalTime, formatMiles, localDateFromIsoTimestamp, parseDollarsToCents, todayIsoDate } from '../utils/format.js';
+import { formatElapsed, formatLocalTime, formatMiles, localDateFromIsoTimestamp, parseStopsInput, todayIsoDate } from '../utils/format.js';
 import {
   OFFLINE_SHIFT_ID_PREFIX,
   defaultOfflineQueueStorage,
@@ -14,22 +14,19 @@ import {
 } from '../utils/offlineQueue.js';
 import { collapseOfflineShiftEnd } from '../utils/offlineSync.js';
 import { DraftResumeBanner } from './DraftResumeBanner.js';
-
-/** Quick-select gig platform chips shared by live and missed shift forms. */
-export const PLATFORM_CHIPS: readonly { readonly label: string; readonly value: string }[] = [
-  { label: 'Uber', value: 'Uber' },
-  { label: 'DoorDash', value: 'DoorDash' },
-  { label: 'Instacart', value: 'Instacart' },
-  { label: 'Spark', value: 'Spark' },
-  { label: 'Flex', value: 'Amazon Flex' },
-  { label: 'Lyft', value: 'Lyft' },
-];
+import {
+  ShiftSplitsEditor,
+  validateShiftPayInput,
+  type SplitLegDraft,
+} from './ShiftSplitsEditor.js';
 
 interface ShiftEndDraft {
   readonly endOdo: string;
   readonly platform: string;
   readonly gross: string;
   readonly tips: string;
+  readonly stops: string;
+  readonly splitRows?: readonly SplitLegDraft[];
   readonly notes: string;
 }
 
@@ -59,6 +56,8 @@ export function LiveShiftCard({
   const [platform, setPlatform] = useState('Uber');
   const [gross, setGross] = useState('');
   const [tips, setTips] = useState('');
+  const [stops, setStops] = useState('');
+  const [splitRows, setSplitRows] = useState<SplitLegDraft[]>([]);
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -99,10 +98,10 @@ export function LiveShiftCard({
   useEffect(() => {
     if (!hasUserEdited || !draftScope || !activeShift) return;
     const hasCustomNotes = notes.trim() !== '' && notes !== activeShift.notes;
-    const dirty = endOdo.trim() !== '' || gross.trim() !== '' || tips.trim() !== '' || hasCustomNotes || platform !== 'Uber';
-    if (dirty) saveDraft<ShiftEndDraft>(userId, draftScope, { endOdo, platform, gross, tips, notes });
+    const dirty = endOdo.trim() !== '' || gross.trim() !== '' || tips.trim() !== '' || stops.trim() !== '' || splitRows.length >= 2 || hasCustomNotes || platform !== 'Uber';
+    if (dirty) saveDraft<ShiftEndDraft>(userId, draftScope, { endOdo, platform, gross, tips, stops, splitRows, notes });
     else clearDraft(userId, draftScope);
-  }, [userId, draftScope, hasUserEdited, activeShift, endOdo, platform, gross, tips, notes]);
+  }, [userId, draftScope, hasUserEdited, activeShift, endOdo, platform, gross, tips, stops, splitRows, notes]);
 
   const parsedStart = startOdo.trim() === '' ? null : Number(startOdo);
   const parsedEnd = endOdo.trim() === '' ? null : Number(endOdo);
@@ -125,6 +124,8 @@ export function LiveShiftCard({
     setEndOdo('');
     setGross('');
     setTips('');
+    setStops('');
+    setSplitRows([]);
     setNotes('');
     setConfirmDiscard(false);
   }
@@ -136,6 +137,8 @@ export function LiveShiftCard({
     setPlatform(typeof d.platform === 'string' && d.platform !== '' ? d.platform : 'Uber');
     setGross(typeof d.gross === 'string' ? d.gross : '');
     setTips(typeof d.tips === 'string' ? d.tips : '');
+    setStops(typeof d.stops === 'string' ? d.stops : '');
+    setSplitRows(Array.isArray(d.splitRows) ? [...d.splitRows] : []);
     setNotes(typeof d.notes === 'string' ? d.notes : '');
     setDraft(null);
     setHasUserEdited(true);
@@ -247,16 +250,23 @@ export function LiveShiftCard({
     if (effectiveStartOdo === null) return setFormError('Enter your start odometer reading before ending this shift.');
     if (parsedEnd === null || !Number.isFinite(parsedEnd)) return setFormError('Enter your end odometer reading.');
     if (parsedEnd <= effectiveStartOdo) return setFormError('End odometer must be greater than start odometer.');
-    const grossCents = parseDollarsToCents(gross);
-    if (grossCents === null) return setFormError('Enter a valid gross pay amount (e.g. 85.00).');
-    const tipsCents = tips.trim() === '' ? 0 : parseDollarsToCents(tips);
-    if (tipsCents === null) return setFormError('Enter a valid tips amount or leave it blank.');
+    const pay = validateShiftPayInput(platform, gross, tips, splitRows);
+    if (!pay.ok) return setFormError(pay.error);
+    const stopsCount = parseStopsInput(stops);
+    if (stopsCount === 'invalid') return setFormError('Enter a valid whole number of stops (0–10,000) or leave it blank.');
 
     setSaving(true);
     const payload = {
       ...(activeShift.startOdometer === null ? { startOdometer: effectiveStartOdo } : {}),
-      endOdometer: parsedEnd, platform: platform.trim(), grossCents, tipsCents,
-      notes: notes.trim() || undefined, endedAt: new Date().toISOString(), shiftDate: localDateFromIsoTimestamp(activeShift.startedAt) ?? todayIsoDate(),
+      endOdometer: parsedEnd,
+      platform: pay.platform,
+      grossCents: pay.grossCents,
+      tipsCents: pay.tipsCents,
+      ...(stopsCount !== null ? { stopsCount } : {}),
+      ...(pay.splits ? { splits: pay.splits } : {}),
+      notes: notes.trim() || undefined,
+      endedAt: new Date().toISOString(),
+      shiftDate: localDateFromIsoTimestamp(activeShift.startedAt) ?? todayIsoDate(),
     };
     const queueEndOffline = async () => {
       await defaultOfflineQueueStorage.put({
@@ -416,24 +426,20 @@ export function LiveShiftCard({
             <span>{liveDelta <= 0 ? 'End must exceed start' : `${formatMiles(liveDelta)} mi`}</span>
           </div>
         )}
+        <ShiftSplitsEditor
+          idPrefix="live-shift"
+          platform={platform}
+          gross={gross}
+          tips={tips}
+          splitRows={splitRows}
+          onPlatformChange={(v) => { setHasUserEdited(true); setPlatform(v); }}
+          onGrossChange={(v) => { setHasUserEdited(true); setGross(v); }}
+          onTipsChange={(v) => { setHasUserEdited(true); setTips(v); }}
+          onSplitRowsChange={(rows) => { setHasUserEdited(true); setSplitRows(rows); }}
+        />
         <div className="field">
-          <label htmlFor="live-shift-platform">Platform</label>
-          <div className="chip-row" role="group" aria-label="Quick platforms">
-            {PLATFORM_CHIPS.map((chip) => (
-              <button key={chip.value} type="button" aria-pressed={platform === chip.value} className={`chip ${platform === chip.value ? 'active' : ''}`} onClick={() => { setHasUserEdited(true); setPlatform(chip.value); }}>{chip.label}</button>
-            ))}
-          </div>
-          <input id="live-shift-platform" type="text" required maxLength={64} value={platform} onChange={(e) => { setHasUserEdited(true); setPlatform(e.target.value); }} placeholder="Platform name" />
-        </div>
-        <div className="form-row-2">
-          <div className="field">
-            <label htmlFor="live-shift-gross">Gross Pay ($)</label>
-            <input id="live-shift-gross" type="text" inputMode="decimal" autoComplete="off" required placeholder="0.00" value={gross} onChange={(e) => { setHasUserEdited(true); setGross(e.target.value); }} />
-          </div>
-          <div className="field">
-            <label htmlFor="live-shift-tips">Tips ($)</label>
-            <input id="live-shift-tips" type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={tips} onChange={(e) => { setHasUserEdited(true); setTips(e.target.value); }} />
-          </div>
+          <label htmlFor="live-shift-stops">Stops (Optional)</label>
+          <input id="live-shift-stops" type="text" inputMode="numeric" autoComplete="off" placeholder="e.g. 14" value={stops} onChange={(e) => { setHasUserEdited(true); setStops(e.target.value); }} />
         </div>
         <div className="field">
           <label htmlFor="live-end-notes">Notes (Optional)</label>

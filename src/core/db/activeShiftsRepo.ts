@@ -15,6 +15,10 @@ import {
 } from '../validation.js';
 import { withTransaction } from './client.js';
 import { mapActiveShiftRow } from './rowMappers.js';
+import {
+  normalizeShiftSplitsInput,
+  replaceShiftSplits,
+} from './shiftSplitsRepo.js';
 
 /** Returns the currently active live shift for `userId`, or null if none exists. */
 export function getActiveShift(
@@ -134,29 +138,44 @@ export function endActiveShift(
     const endedAt = parsed.endedAt ?? now;
     const durationMinutes = computeDurationMinutes(active.startedAt, endedAt);
     const shiftDate = parsed.shiftDate ?? active.startedAt.slice(0, 10);
-    const tipsCents = parsed.tipsCents ?? 0;
+    const normalized = normalizeShiftSplitsInput(
+      parsed.platform,
+      parsed.grossCents,
+      parsed.tipsCents ?? 0,
+      parsed.splits,
+    );
+    const stopsCount = parsed.stopsCount ?? null;
     const notes = parsed.notes !== undefined ? parsed.notes : active.notes;
 
     db.prepare(
       `INSERT INTO shifts (
         id, user_id, shift_date, platform, start_odometer, end_odometer,
-        gross_cents, tips_cents, notes, started_at, ended_at, duration_minutes,
+        gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
         created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).run(
       shiftId,
       userId,
       shiftDate,
-      parsed.platform,
+      normalized.platform,
       startOdometer,
       parsed.endOdometer,
-      parsed.grossCents,
-      tipsCents,
+      normalized.grossCents,
+      normalized.tipsCents,
+      stopsCount,
       notes,
       active.startedAt,
       endedAt,
       durationMinutes,
       now,
+      now,
+    );
+
+    const createdSplits = replaceShiftSplits(
+      db,
+      userId,
+      shiftId,
+      normalized.splits,
       now,
     );
 
@@ -169,11 +188,13 @@ export function endActiveShift(
       id: shiftId,
       userId,
       shiftDate,
-      platform: parsed.platform,
+      platform: normalized.platform,
       startOdometer,
       endOdometer: parsed.endOdometer,
-      grossCents: parsed.grossCents,
-      tipsCents,
+      grossCents: normalized.grossCents,
+      tipsCents: normalized.tipsCents,
+      stopsCount,
+      ...(createdSplits.length > 0 ? { splits: createdSplits } : {}),
       notes,
       startedAt: active.startedAt,
       endedAt,

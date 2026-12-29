@@ -5,6 +5,15 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-29
+
+### Added
+- **Schedule C Category & Vehicle vs. Non-Vehicle Subtotals:** Added per-category rows (in stable Schedule C order) and Vehicle vs. Non-Vehicle subtotals to `buildTaxSummaryCsv()`, plus a live Vehicle vs. Non-Vehicle preview inside `TaxExportCard`.
+- **Optional Multi-App Shift Pay Splits:** Added SQLite `v8` child table `shift_splits` (`ON DELETE CASCADE`) and reusable `ShiftSplitsEditor` keeping single-app shifts at 1 tap / zero extra rows. Split shifts normalize totals cleanly, credit each leg proportionally in `Platform Breakdown`, support split-aware history filtering/search, and export a `Platform Splits` column in `Shifts CSV`.
+- **Optional Shift Stops Count:** Added nullable SQLite `v8` `shifts.stops_count` on Live Shift end, Missed Log, and Edit Shift (with draft checkpoints and offline queue support), `· N stops` history display, and a `Stops` column in `Shifts CSV`.
+- **Custom Work-Week Start Day (`Mon–Sun` vs. `Sun–Sat`):** Added SQLite `v8` `user_preferences.week_start_day` synced across devices, replaced `7D` with `Week` across `TodayTab`, `EarningsGoalBar`, and `HistoryFilterBar`, and stabilized `TodayTab` refreshes so `Earnings Goals` stays open when toggling.
+- **Anchored Expense History MPG & Same-Odometer Top-Offs:** `GET /api/expenses` attaches `fuelAnchorExpenses` across page boundaries for accurate page-1 MPG, and `computeFuelEconomy()` merges same-odometer partial top-offs (`>=`) cleanly.
+
 ## [0.2.0] - 2026-12-29
 
 ### Added

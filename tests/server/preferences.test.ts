@@ -64,6 +64,7 @@ describe('Preferences API', () => {
           dailyGoalCents: null,
           weeklyGoalCents: null,
           goalBasis: 'income',
+          weekStartDay: 'mon',
           updatedAt: null,
         },
       });
@@ -75,6 +76,7 @@ describe('Preferences API', () => {
           goalEnabled: true,
           dailyGoalCents: 15000,
           goalBasis: 'net',
+          weekStartDay: 'sun',
         }),
       });
       expect(patched.status).toBe(200);
@@ -83,11 +85,20 @@ describe('Preferences API', () => {
           goalEnabled: boolean;
           dailyGoalCents: number | null;
           goalBasis: string;
+          weekStartDay: string;
         };
       };
       expect(body1.preferences.goalEnabled).toBe(true);
       expect(body1.preferences.dailyGoalCents).toBe(15000);
       expect(body1.preferences.goalBasis).toBe('net');
+      expect(body1.preferences.weekStartDay).toBe('sun');
+
+      const invalidWeek = await app.request('/api/preferences', {
+        method: 'PATCH',
+        headers,
+        body: JSON.stringify({ weekStartDay: 'wed' }),
+      });
+      expect(invalidWeek.status).toBe(400);
 
       const cleared = await app.request('/api/preferences', {
         method: 'PATCH',

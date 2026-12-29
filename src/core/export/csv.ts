@@ -1,3 +1,4 @@
+import { SCHEDULE_C_CATEGORY_ORDER } from '../categories.js';
 import type {
   Expense,
   ExpenseCategory,
@@ -82,6 +83,8 @@ export function buildShiftsCsv(shifts: readonly Shift[]): string {
       'Tips (USD)',
       'Total Pay (USD)',
       'Notes',
+      'Stops',
+      'Platform Splits',
     ]
       .map(escapeCsvText)
       .join(','),
@@ -89,6 +92,18 @@ export function buildShiftsCsv(shifts: readonly Shift[]): string {
 
   for (const shift of sorted) {
     const miles = Number((shift.endOdometer - shift.startOdometer).toFixed(2));
+    const splitsText =
+      shift.splits && shift.splits.length > 0
+        ? shift.splits
+            .map(
+              (leg) =>
+                `${leg.platform}: $${formatCentsDecimal(leg.grossCents)}` +
+                (leg.tipsCents > 0
+                  ? ` (+$${formatCentsDecimal(leg.tipsCents)} tips)`
+                  : ''),
+            )
+            .join('; ')
+        : '';
     lines.push(
       [
         escapeCsvText(shift.shiftDate),
@@ -103,6 +118,8 @@ export function buildShiftsCsv(shifts: readonly Shift[]): string {
         escapeCsvText(formatCentsDecimal(shift.tipsCents)),
         escapeCsvText(formatCentsDecimal(shift.grossCents + shift.tipsCents)),
         escapeCsvText(shift.notes),
+        escapeCsvNumber(shift.stopsCount),
+        escapeCsvText(splitsText),
       ].join(','),
     );
   }
@@ -227,6 +244,23 @@ export function buildTaxSummaryCsv(
         : summary.fuel.avgPricePerGallon.toFixed(2),
     ],
   ];
+
+  if (summary.expenseBreakdown) {
+    for (const category of SCHEDULE_C_CATEGORY_ORDER) {
+      rows.push([
+        `Expense Category: ${CSV_EXPENSE_CATEGORY_LABELS[category]} (USD)`,
+        formatCentsDecimal(summary.expenseBreakdown.byCategoryCents[category]),
+      ]);
+    }
+    rows.push([
+      'Vehicle Expenses Subtotal (USD)',
+      formatCentsDecimal(summary.expenseBreakdown.vehicleExpensesCents),
+    ]);
+    rows.push([
+      'Non-Vehicle Expenses Subtotal (USD)',
+      formatCentsDecimal(summary.expenseBreakdown.nonVehicleExpensesCents),
+    ]);
+  }
 
   if (
     irsRateCents !== undefined &&

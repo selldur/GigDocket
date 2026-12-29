@@ -7,15 +7,17 @@ import type {
   Shift,
   UpdatePreferencesInput,
   UserPreferences,
+  WeekStartDay,
 } from '../api/types.js';
 import {
-  daysAgoIsoDate,
   DEFAULT_IRS_RATE_CENTS,
   EXPENSE_CATEGORY_LABELS,
   formatCents,
   formatDuration,
   formatMiles,
+  formatShiftSplitsSummary,
   startOfMonthIsoDate,
+  startOfWeekIsoDate,
   startOfYearIsoDate,
   todayIsoDate,
 } from '../utils/format.js';
@@ -45,7 +47,7 @@ const IRS_RATE_KEY = 'gigdocket_irs_rate_cents';
 
 const PERIOD_OPTIONS: readonly { readonly key: PeriodKey; readonly label: string }[] = [
   { key: 'today', label: 'Today' },
-  { key: 'week', label: '7D' },
+  { key: 'week', label: 'Week' },
   { key: 'month', label: 'Month' },
   { key: 'ytd', label: 'YTD' },
   { key: 'all', label: 'All' },
@@ -105,11 +107,14 @@ export function TodayTab({
     };
   }, [userId, refreshToken]);
 
+  const effectiveWeekStartDay: WeekStartDay =
+    period === 'week' ? preferences.weekStartDay : 'mon';
+
   const loadData = useCallback(async () => {
     const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
-    const params = getPeriodParams(period);
+    const params = getPeriodParams(period, effectiveWeekStartDay);
     try {
       const [sumRes, shiftRes, expRes] = await Promise.all([
         api.getSummary(params),
@@ -148,7 +153,7 @@ export function TodayTab({
         setLoading(false);
       }
     }
-  }, [userId, period]);
+  }, [userId, period, effectiveWeekStartDay]);
 
   useEffect(() => {
     void loadData();
@@ -172,6 +177,9 @@ export function TodayTab({
   const handleChangeIrsRate = (rateCents: number) => { setIrsRateCents(rateCents); writeStorageValue(IRS_RATE_KEY, String(rateCents)); };
 
   const netClass = summary && summary.netCents < 0 ? 'negative' : summary && summary.netCents > 0 ? 'positive' : '';
+  const showInitialLoader = loading && summary === null;
+  const showContent = !showInitialLoader && !error && summary !== null;
+  const hasActivity = summary !== null && (summary.shiftCount > 0 || summary.expenseCount > 0);
 
   return (
     <>
@@ -192,7 +200,7 @@ export function TodayTab({
         ))}
       </div>
 
-      {loading && (
+      {showInitialLoader && (
         <section className="surface state-box" aria-live="polite">
           <p className="muted" style={{ margin: 0 }}>
             Loading summary…
@@ -200,7 +208,7 @@ export function TodayTab({
         </section>
       )}
 
-      {!loading && error && (
+      {!showInitialLoader && error && (
         <LoadErrorBox
           message={error}
           onRetry={() => void loadData()}
@@ -208,31 +216,66 @@ export function TodayTab({
         />
       )}
 
-      {showingCached && !loading && !error && (
+      {showingCached && showContent && (
         <div className="warning-banner" role="status">
           Showing last cached summary while offline.
         </div>
       )}
 
-      {!loading && !error && summary && summary.shiftCount === 0 && summary.expenseCount === 0 && (
+      {showContent && summary && (
         <>
-          <section className="surface state-box">
-            <EmptyRoadIllustration />
-            <div style={{ fontWeight: 600 }}>No activity yet</div>
-            <p className="muted" style={{ margin: 0 }}>
-              Log your first shift with start and end odometer readings to see
-              real net earnings and $/mi.
-            </p>
-            <button
-              type="button"
-              className={activeShift ? 'btn-secondary' : 'btn-primary'}
-              onClick={onGoToShifts}
-            >
-              Log First Shift
-            </button>
-          </section>
+          {!hasActivity ? (
+            <section className="surface state-box">
+              <EmptyRoadIllustration />
+              <div style={{ fontWeight: 600 }}>No activity yet</div>
+              <p className="muted" style={{ margin: 0 }}>
+                Log your first shift with start and end odometer readings to see
+                real net earnings and $/mi.
+              </p>
+              <button
+                type="button"
+                className={activeShift ? 'btn-secondary' : 'btn-primary'}
+                onClick={onGoToShifts}
+              >
+                Log First Shift
+              </button>
+            </section>
+          ) : (
+            <div className="hero-grid">
+              <HeroMetric label="Net" value={formatCents(summary.netCents)} tone={netClass} />
+              <HeroMetric label="Miles" value={formatMiles(summary.totalMiles)} />
+              <HeroMetric
+                label="$/mi"
+                value={summary.dollarsPerMile === null ? '—' : formatCents(Math.round(summary.dollarsPerMile * 100))}
+              />
+              <HeroMetric
+                label="$/hr"
+                value={summary.dollarsPerHour === null ? '—' : formatCents(Math.round(summary.dollarsPerHour * 100))}
+              />
+            </div>
+          )}
 
           <EarningsGoalBar period={period} summary={summary} preferences={preferences} />
+
+          {hasActivity && (
+            <>
+              <section className="surface">
+                <div className="hero-label" style={{ marginBottom: 0 }}>
+                  Breakdown ({summary.shiftCount} {summary.shiftCount === 1 ? 'shift' : 'shifts'} ·{' '}
+                  {summary.expenseCount} {summary.expenseCount === 1 ? 'expense' : 'expenses'})
+                </div>
+                <div className="breakdown-grid">
+                  <BreakdownMetric label="Gross" value={formatCents(summary.grossCents)} />
+                  <BreakdownMetric label="Tips" value={formatCents(summary.tipsCents)} />
+                  <BreakdownMetric label="Expenses" value={formatCents(summary.expensesCents)} />
+                </div>
+              </section>
+
+              <PlatformBreakdownCard platforms={summary.platforms} />
+              <FuelEfficiencyCard fuel={summary.fuel} />
+            </>
+          )}
+
           <MonthlyTrendsCard refreshToken={refreshToken} onOpenDiagnostics={onOpenDiagnostics} />
 
           <TodaySecondaryTools
@@ -247,56 +290,8 @@ export function TodayTab({
             onUpdatePreferences={handleUpdatePreferences}
             onShowToast={onShowToast}
           />
-        </>
-      )}
 
-      {!loading && !error && summary && (summary.shiftCount > 0 || summary.expenseCount > 0) && (
-        <>
-          <div className="hero-grid">
-            <HeroMetric label="Net" value={formatCents(summary.netCents)} tone={netClass} />
-            <HeroMetric label="Miles" value={formatMiles(summary.totalMiles)} />
-            <HeroMetric
-              label="$/mi"
-              value={summary.dollarsPerMile === null ? '—' : formatCents(Math.round(summary.dollarsPerMile * 100))}
-            />
-            <HeroMetric
-              label="$/hr"
-              value={summary.dollarsPerHour === null ? '—' : formatCents(Math.round(summary.dollarsPerHour * 100))}
-            />
-          </div>
-
-          <EarningsGoalBar period={period} summary={summary} preferences={preferences} />
-
-          <section className="surface">
-            <div className="hero-label" style={{ marginBottom: 0 }}>
-              Breakdown ({summary.shiftCount} {summary.shiftCount === 1 ? 'shift' : 'shifts'} ·{' '}
-              {summary.expenseCount} {summary.expenseCount === 1 ? 'expense' : 'expenses'})
-            </div>
-            <div className="breakdown-grid">
-              <BreakdownMetric label="Gross" value={formatCents(summary.grossCents)} />
-              <BreakdownMetric label="Tips" value={formatCents(summary.tipsCents)} />
-              <BreakdownMetric label="Expenses" value={formatCents(summary.expensesCents)} />
-            </div>
-          </section>
-
-          <PlatformBreakdownCard platforms={summary.platforms} />
-          <FuelEfficiencyCard fuel={summary.fuel} />
-          <MonthlyTrendsCard refreshToken={refreshToken} onOpenDiagnostics={onOpenDiagnostics} />
-
-          <TodaySecondaryTools
-            totalMiles={summary.totalMiles}
-            refreshToken={refreshToken}
-            hasPrimaryActionAbove={Boolean(activeShift)}
-            irsEnabled={irsEnabled}
-            irsRateCents={irsRateCents}
-            preferences={preferences}
-            onToggleIrs={handleToggleIrs}
-            onChangeIrsRate={handleChangeIrsRate}
-            onUpdatePreferences={handleUpdatePreferences}
-            onShowToast={onShowToast}
-          />
-
-          <RecentActivity shifts={shifts} expenses={expenses} />
+          {hasActivity && <RecentActivity shifts={shifts} expenses={expenses} />}
         </>
       )}
     </>
@@ -338,6 +333,8 @@ function RecentActivity({ shifts, expenses }: { readonly shifts: readonly Shift[
                     <div className="row-sub tabular">
                       {shift.shiftDate} · {formatMiles(miles)} mi
                       {shift.durationMinutes !== null ? ` · ${formatDuration(shift.durationMinutes)}` : ''}
+                      {shift.stopsCount !== null ? ` · ${shift.stopsCount} ${shift.stopsCount === 1 ? 'stop' : 'stops'}` : ''}
+                      {shift.splits && shift.splits.length > 0 ? ` · ${formatShiftSplitsSummary(shift.splits)}` : ''}
                       {shift.notes ? ` · ${shift.notes}` : ''}
                     </div>
                   </div>
@@ -371,10 +368,13 @@ function RecentActivity({ shifts, expenses }: { readonly shifts: readonly Shift[
   );
 }
 
-function getPeriodParams(period: PeriodKey): { from?: string; to?: string } {
+function getPeriodParams(
+  period: PeriodKey,
+  weekStartDay: WeekStartDay,
+): { from?: string; to?: string } {
   const today = todayIsoDate();
   if (period === 'today') return { from: today, to: today };
-  if (period === 'week') return { from: daysAgoIsoDate(6), to: today };
+  if (period === 'week') return { from: startOfWeekIsoDate(weekStartDay), to: today };
   if (period === 'month') return { from: startOfMonthIsoDate(), to: today };
   if (period === 'ytd') return { from: startOfYearIsoDate(), to: today };
   return {};

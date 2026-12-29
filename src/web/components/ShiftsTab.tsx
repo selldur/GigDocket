@@ -73,6 +73,7 @@ export function ShiftsTab({
       )}
 
       <ShiftHistorySection
+        userId={userId}
         refreshToken={refreshToken}
         reloadKey={historyReloadKey}
         onChanged={onChanged}

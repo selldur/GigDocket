@@ -10,6 +10,7 @@ import type {
   ToastPayload,
 } from '../api/types.js';
 import { EXPENSE_CATEGORY_LABELS } from '../utils/format.js';
+import { loadCachedPreferences } from '../utils/goalPreferences.js';
 import { EditEntrySheet } from './EditEntrySheet.js';
 import { ExpenseHistoryList } from './ExpenseHistoryList.js';
 import { ExpenseLogForm } from './ExpenseLogForm.js';
@@ -39,6 +40,7 @@ export function ExpensesTab({
   onOpenDiagnostics,
 }: ExpensesTabProps) {
   const [expenses, setExpenses] = useState<Expense[]>([]);
+  const [fuelAnchorExpenses, setFuelAnchorExpenses] = useState<readonly Expense[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [hasMore, setHasMore] = useState(false);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -107,6 +109,7 @@ export function ExpensesTab({
         });
         if (requestSeqRef.current !== seq) return;
         setExpenses((prev) => (append ? [...prev, ...res.expenses] : res.expenses));
+        setFuelAnchorExpenses(res.fuelAnchorExpenses ?? []);
         setTotalCount(res.totalCount);
         setHasMore(res.hasMore);
         setNextOffset(res.nextOffset);
@@ -142,8 +145,10 @@ export function ExpensesTab({
 
   const fuelIntervals = useMemo(() => {
     if (!shouldComputeMpg) return new Map<string, FuelFillupInterval>();
-    return computeFuelEconomy(expenses).intervalsByExpenseId;
-  }, [expenses, shouldComputeMpg]);
+    return computeFuelEconomy(expenses, fuelAnchorExpenses).intervalsByExpenseId;
+  }, [expenses, fuelAnchorExpenses, shouldComputeMpg]);
+
+  const weekStartDay = loadCachedPreferences(userId).weekStartDay;
 
   function handleClearAll() {
     setSearchInput('');
@@ -230,6 +235,7 @@ export function ExpensesTab({
         dateError={dateError}
         hasActiveFilters={hasActiveFilters}
         mpgPausedNote={mpgPausedNote}
+        weekStartDay={weekStartDay}
         onSearchChange={setSearchInput}
         onCategoryChange={setCategoryFilter}
         onFromDateChange={setFromDate}

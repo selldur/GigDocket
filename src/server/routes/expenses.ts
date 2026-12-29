@@ -4,6 +4,7 @@ import {
   deleteExpenseWithReceipt,
   deleteReceiptFile,
   listExpensesPage,
+  listFuelAnchorChainBefore,
   newExpenseSchema,
   resolveReceiptRoot,
   updateExpense,
@@ -37,6 +38,19 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
     }
 
     const page = listExpensesPage(deps.db, session.user.id, query.value);
+    const shouldAttachFuelAnchors =
+      !query.value.query &&
+      (!query.value.category || query.value.category === 'fuel') &&
+      page.expenses.length > 0;
+
+    if (shouldAttachFuelAnchors) {
+      const oldestDate = page.expenses[page.expenses.length - 1]?.expenseDate;
+      const fuelAnchorExpenses = oldestDate
+        ? listFuelAnchorChainBefore(deps.db, session.user.id, oldestDate)
+        : [];
+      return c.json({ ...page, fuelAnchorExpenses });
+    }
+
     return c.json(page);
   });
 

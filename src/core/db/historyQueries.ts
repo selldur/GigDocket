@@ -11,6 +11,7 @@ import {
   mapExpenseRow,
   mapShiftRow,
 } from './rowMappers.js';
+import { attachSplitsToShifts } from './shiftSplitsRepo.js';
 
 const MAX_LIMIT = 500;
 const MAX_OFFSET = 100_000;
@@ -23,19 +24,19 @@ export function escapeLikePattern(raw: string): string {
   return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-/** Lists every distinct shift platform logged by `userId`, sorted alphabetically. */
+/** Lists every distinct shift platform (including split legs) logged by `userId`, sorted alphabetically. */
 export function listDistinctShiftPlatforms(
   db: DatabaseSync,
   userId: string,
 ): string[] {
   const rows = db
     .prepare(
-      `SELECT DISTINCT platform
-       FROM shifts
-       WHERE user_id = ?
+      `SELECT platform FROM shifts WHERE user_id = ?
+       UNION
+       SELECT platform FROM shift_splits WHERE user_id = ?
        ORDER BY platform COLLATE NOCASE ASC`,
     )
-    .all(userId);
+    .all(userId, userId);
 
   return rows.map((row) => asString(row.platform, 'platform'));
 }
@@ -63,15 +64,27 @@ export function listShiftsPage(
 
   const trimmedPlatform = options.platform?.trim();
   if (trimmedPlatform) {
-    clauses.push('LOWER(platform) = LOWER(?)');
-    whereParams.push(trimmedPlatform);
+    clauses.push(
+      `(LOWER(platform) = LOWER(?) OR EXISTS (
+        SELECT 1 FROM shift_splits sp
+        WHERE sp.shift_id = shifts.id AND sp.user_id = shifts.user_id
+          AND LOWER(sp.platform) = LOWER(?)
+      ))`,
+    );
+    whereParams.push(trimmedPlatform, trimmedPlatform);
   }
 
   const trimmedQuery = options.query?.trim();
   if (trimmedQuery) {
     const pattern = `%${escapeLikePattern(trimmedQuery.toLowerCase())}%`;
-    clauses.push("(LOWER(platform) LIKE ? ESCAPE '\\' OR LOWER(notes) LIKE ? ESCAPE '\\')");
-    whereParams.push(pattern, pattern);
+    clauses.push(
+      `(LOWER(platform) LIKE ? ESCAPE '\\' OR LOWER(notes) LIKE ? ESCAPE '\\' OR EXISTS (
+        SELECT 1 FROM shift_splits sp
+        WHERE sp.shift_id = shifts.id AND sp.user_id = shifts.user_id
+          AND LOWER(sp.platform) LIKE ? ESCAPE '\\'
+      ))`,
+    );
+    whereParams.push(pattern, pattern, pattern);
   }
 
   const whereSql = clauses.join(' AND ');
@@ -100,7 +113,7 @@ export function listShiftsPage(
   const rows = db
     .prepare(
       `SELECT id, user_id, shift_date, platform, start_odometer, end_odometer,
-              gross_cents, tips_cents, notes, started_at, ended_at, duration_minutes,
+              gross_cents, tips_cents, stops_count, notes, started_at, ended_at, duration_minutes,
               created_at, updated_at
        FROM shifts
        WHERE ${whereSql}
@@ -111,9 +124,10 @@ export function listShiftsPage(
   const hasMore = safeLimit !== null && rows.length > safeLimit;
   const pageRows = hasMore ? rows.slice(0, safeLimit) : rows;
   const nextOffset = hasMore ? safeOffset + pageRows.length : null;
+  const shifts = attachSplitsToShifts(db, userId, pageRows.map(mapShiftRow));
 
   return {
-    shifts: pageRows.map(mapShiftRow),
+    shifts,
     totalCount,
     hasMore,
     nextOffset,

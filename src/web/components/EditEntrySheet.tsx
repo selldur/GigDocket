@@ -5,8 +5,7 @@ import {
   buildShiftTimestamps,
   formatLocalTime,
   localDateFromIsoTimestamp,
-  parseDecimalInput,
-  parseDollarsToCents,
+  parseStopsInput,
 } from '../utils/format.js';
 import { resizeReceiptImage } from '../utils/imageResize.js';
 import { BottomSheet } from './BottomSheet.js';
@@ -14,6 +13,10 @@ import { EditReceiptField } from './EditReceiptField.js';
 import { EditShiftFields } from './EditShiftFields.js';
 import { ExpenseFormFields, validateExpenseFormInput } from './ExpenseFormFields.js';
 import { CloseIcon } from './Icons.js';
+import {
+  validateShiftPayInput,
+  type SplitLegDraft,
+} from './ShiftSplitsEditor.js';
 
 interface EditEntrySheetProps {
   readonly target: EditTarget | null;
@@ -40,6 +43,8 @@ export function EditEntrySheet({
   const [endOdo, setEndOdo] = useState('');
   const [gross, setGross] = useState('');
   const [tips, setTips] = useState('');
+  const [stops, setStops] = useState('');
+  const [splitRows, setSplitRows] = useState<SplitLegDraft[]>([]);
 
   const [expenseDate, setExpenseDate] = useState('');
   const [category, setCategory] = useState<ExpenseCategory>('fuel');
@@ -73,6 +78,16 @@ export function EditEntrySheet({
       setEndOdo(String(shift.endOdometer));
       setGross((shift.grossCents / 100).toFixed(2));
       setTips(shift.tipsCents > 0 ? (shift.tipsCents / 100).toFixed(2) : '');
+      setStops(shift.stopsCount !== null ? String(shift.stopsCount) : '');
+      setSplitRows(
+        shift.splits && shift.splits.length >= 2
+          ? shift.splits.map((leg) => ({
+              platform: leg.platform,
+              gross: (leg.grossCents / 100).toFixed(2),
+              tips: leg.tipsCents > 0 ? (leg.tipsCents / 100).toFixed(2) : '',
+            }))
+          : [],
+      );
       setNotes(shift.notes);
     } else {
       const { expense } = target;
@@ -147,14 +162,14 @@ export function EditEntrySheet({
       setError('End odometer must be greater than start odometer.');
       return;
     }
-    const grossCents = parseDollarsToCents(gross);
-    if (grossCents === null) {
-      setError('Enter a valid gross pay amount.');
+    const pay = validateShiftPayInput(platform, gross, tips, splitRows);
+    if (!pay.ok) {
+      setError(pay.error);
       return;
     }
-    const tipsCents = tips.trim() === '' ? 0 : parseDollarsToCents(tips);
-    if (tipsCents === null) {
-      setError('Enter a valid tips amount or leave it blank.');
+    const stopsCount = parseStopsInput(stops);
+    if (stopsCount === 'invalid') {
+      setError('Enter a valid whole number of stops (0–10,000) or leave it blank.');
       return;
     }
     const hasStart = startTime.trim() !== '';
@@ -172,11 +187,13 @@ export function EditEntrySheet({
     try {
       const res = await api.updateShift(shiftTarget.shift.id, {
         shiftDate,
-        platform: platform.trim(),
+        platform: pay.platform,
         startOdometer: s,
         endOdometer: end,
-        grossCents,
-        tipsCents,
+        grossCents: pay.grossCents,
+        tipsCents: pay.tipsCents,
+        stopsCount,
+        ...(pay.splits ? { splits: pay.splits } : { splits: [] }),
         notes: notes.trim() || undefined,
         ...(editTimestamps
           ? { startedAt: editTimestamps.startedAt, endedAt: editTimestamps.endedAt }
@@ -255,6 +272,8 @@ export function EditEntrySheet({
               platform={platform}
               gross={gross}
               tips={tips}
+              stops={stops}
+              splitRows={splitRows}
               shiftDate={shiftDate}
               startTime={startTime}
               endTime={endTime}
@@ -264,6 +283,8 @@ export function EditEntrySheet({
               onPlatformChange={setPlatform}
               onGrossChange={setGross}
               onTipsChange={setTips}
+              onStopsChange={setStops}
+              onSplitRowsChange={setSplitRows}
               onShiftDateChange={setShiftDate}
               onStartTimeChange={setStartTime}
               onEndTimeChange={setEndTime}
