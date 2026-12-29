@@ -105,7 +105,7 @@ export function ExpenseHistoryList({
 
       <HistoryFilterBar
         searchValue={searchInput}
-        searchPlaceholder="Search store, location, or notes…"
+        searchPlaceholder="Store or notes…"
         searchLabel="Search expenses"
         selectLabel="Category"
         selectAllLabel="All Categories"

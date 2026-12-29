@@ -5,6 +5,18 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.1] - 2026-12-29
+
+### Fixed
+- **Full Tank Native Switch:** Replaced the wrapping `Full Tank` / `Partial` pill button in `ExpenseFormFields` with the accessible `.ios-switch` (`role="switch"`) toggle matching `TodaySecondaryTools` and `EarningsGoalSettingsCard`.
+- **Narrow-Viewport (`390px`) Placeholder Trimming & Overflow Fix:** Shortened form and filter placeholders (`ExpenseFormFields`, `ShiftHistorySection`, `ExpenseHistoryList`, `LiveShiftCard`) so placeholder text no longer clips on `390px` mobile layouts, and pinned `.sr-only-input` (`top: 0; left: 0`) to eliminate a `421px` horizontal overflow on the Expenses tab that pushed the Floating Pill Tab Bar off-screen.
+- **LightningCSS `backdrop-filter` Preservation:** Reordered `-webkit-backdrop-filter` before `backdrop-filter` in `nav-pill.css` so Vite 8's LightningCSS minifier preserves the unprefixed `backdrop-filter` blur in production builds.
+
+### Changed
+- **Floating Pill Tab Bar Legibility:** Added dedicated `--tab-glass-bg` (`rgba(..., 0.96)` light & dark) and bumped backdrop blur from `22px` to `28px` on `.floating-tab-bar` while keeping `--glass-bg` unchanged for `.top-bar`.
+- **Light-Mode KPI Card Elevation Parity:** Elevated `.hero-metric` cards onto `var(--surface)` with `var(--radius-card)`, hairline borders, and a slightly crisper light-mode `--shadow-card` (leaving `.breakdown-item` inset on `var(--surface-2)`).
+- **Refreshed Screenshots:** Regenerated all four `390×844` @ 2× Light & OLED Dark mobile screenshots in `docs/screenshots/`.
+
 ## [1.0.0] - 2026-12-29
 
 ### Added

@@ -220,7 +220,7 @@ export function ShiftHistorySection({
 
       <HistoryFilterBar
         searchValue={searchInput}
-        searchPlaceholder="Search platform or notes…"
+        searchPlaceholder="Platform or notes…"
         searchLabel="Search shifts"
         selectLabel="Platform"
         selectAllLabel="All Platforms"

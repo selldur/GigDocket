@@ -16,9 +16,9 @@
   gap: 4px;
   padding: 6px;
   border-radius: var(--radius-pill);
-  background: var(--glass-bg);
-  backdrop-filter: saturate(180%) blur(22px);
-  -webkit-backdrop-filter: saturate(180%) blur(22px);
+  background: var(--tab-glass-bg);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
   border: var(--hairline-width) solid var(--hairline);
   box-shadow: var(--shadow-float);
 }

@@ -185,7 +185,7 @@ export function ExpenseFormFields({
             type="text"
             maxLength={100}
             list={storeSuggestions.length > 0 ? storeListId : undefined}
-            placeholder="Shell, AutoZone…"
+            placeholder="Shell, Exxon…"
             value={store}
             onChange={(e) => onStoreChange(e.target.value)}
           />
@@ -204,7 +204,7 @@ export function ExpenseFormFields({
             type="text"
             maxLength={150}
             list={locationSuggestions.length > 0 ? locationListId : undefined}
-            placeholder="Main St, Downtown…"
+            placeholder="Main St…"
             value={location}
             onChange={(e) => onLocationChange(e.target.value)}
           />
@@ -233,7 +233,7 @@ export function ExpenseFormFields({
                   inputMode="decimal"
                   autoComplete="off"
                   required={odometerRequired}
-                  placeholder={odometerRequired ? 'Enter current odometer' : 'Optional odometer'}
+                  placeholder={odometerRequired ? 'e.g. 42100.5' : 'Optional'}
                   value={odometer}
                   onChange={(e) => onOdometerChange(e.target.value)}
                 />
@@ -270,14 +270,15 @@ export function ExpenseFormFields({
                     : 'Top-off — combined into your next full tank'}
                 </div>
               </div>
-              <button
-                type="button"
-                className={`chip ${isFullTank ? 'active' : ''}`}
-                aria-pressed={isFullTank}
-                onClick={() => onFullTankChange(!isFullTank)}
-              >
-                {isFullTank ? 'Full Tank' : 'Partial'}
-              </button>
+              <label className="ios-switch" aria-label="Full tank fill-up">
+                <input
+                  type="checkbox"
+                  role="switch"
+                  checked={isFullTank}
+                  onChange={(e) => onFullTankChange(e.target.checked)}
+                />
+                <span className="ios-switch-track" aria-hidden="true" />
+              </label>
             </div>
           )}
 

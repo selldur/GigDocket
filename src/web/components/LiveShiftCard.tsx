@@ -381,7 +381,7 @@ export function LiveShiftCard({
           {formError && <div className="error-banner" role="alert">{formError}</div>}
           <div className="field">
             <label htmlFor="live-start-odo">Start Odometer (Optional)</label>
-            <input id="live-start-odo" type="text" inputMode="decimal" autoComplete="off" placeholder="Enter now or when at car" value={startOdo} onChange={(e) => setStartOdo(e.target.value)} />
+            <input id="live-start-odo" type="text" inputMode="decimal" autoComplete="off" placeholder="Add now or later" value={startOdo} onChange={(e) => setStartOdo(e.target.value)} />
           </div>
           <VehiclePickerField id="live-start-vehicle" vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />
           <div className="field">
