@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -55,6 +56,62 @@ export async function readLastCrashLog(crashLogPath: string): Promise<string | n
       return null;
     }
     throw err;
+  }
+}
+
+/**
+ * Synchronously scrubs, safely truncates, and atomically writes a fatal crash
+ * entry (including stack traces) for use inside `uncaughtException` /
+ * `unhandledRejection` handlers. Never throws.
+ */
+export function writeCrashLogSync(
+  crashLogPath: string,
+  errOrText: unknown,
+  scrubOptions?: ScrubOptions,
+  maxBytes: number = DEFAULT_CRASH_LOG_MAX_BYTES,
+): void {
+  try {
+    const safeMax = Math.max(64, Math.floor(maxBytes));
+    const raw = `[${new Date().toISOString()}] [FATAL] [server] ${formatCrashInput(errOrText)}\n`;
+    const scrubbed = scrubSensitiveText(raw, scrubOptions);
+    const bounded = truncateUtf8(scrubbed, safeMax);
+
+    fs.mkdirSync(path.dirname(crashLogPath), { recursive: true });
+    const tmpPath = `${crashLogPath}.tmp-${crypto.randomUUID()}`;
+    try {
+      fs.writeFileSync(tmpPath, bounded, 'utf8');
+      fs.renameSync(tmpPath, crashLogPath);
+    } catch (err) {
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {
+        // Best-effort cleanup of failed temp file.
+      }
+      throw err;
+    }
+  } catch {
+    // Crash logger must never throw inside a fatal handler.
+  }
+}
+
+/**
+ * Synchronously reads `last-crash.log`, scrubs sensitive text BEFORE applying
+ * UTF-8-safe truncation, and returns `null` when absent or empty.
+ */
+export function readLastCrashLogSync(
+  crashLogPath: string,
+  scrubOptions?: ScrubOptions,
+  maxBytes: number = 2048,
+): string | null {
+  try {
+    if (!fs.existsSync(crashLogPath)) return null;
+    const raw = fs.readFileSync(crashLogPath, 'utf8');
+    if (!raw.trim()) return null;
+    const scrubbed = scrubSensitiveText(raw, scrubOptions);
+    const bounded = truncateUtf8(scrubbed, Math.max(64, Math.floor(maxBytes))).trim();
+    return bounded || null;
+  } catch {
+    return null;
   }
 }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
 import type { ActiveShift, ToastPayload } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
-import { formatElapsed, formatLocalTime, formatMiles, parseDollarsToCents, todayIsoDate } from '../utils/format.js';
+import { formatElapsed, formatLocalTime, formatMiles, localDateFromIsoTimestamp, parseDollarsToCents, todayIsoDate } from '../utils/format.js';
 import {
   OFFLINE_SHIFT_ID_PREFIX,
   defaultOfflineQueueStorage,
@@ -184,7 +184,7 @@ export function LiveShiftCard({
     setSaving(true);
     const payload = {
       endOdometer: parsedEnd, platform: platform.trim(), grossCents, tipsCents,
-      notes: notes.trim() || undefined, endedAt: new Date().toISOString(), shiftDate: todayIsoDate(),
+      notes: notes.trim() || undefined, endedAt: new Date().toISOString(), shiftDate: localDateFromIsoTimestamp(activeShift.startedAt) ?? todayIsoDate(),
     };
     const queueEndOffline = async () => {
       await defaultOfflineQueueStorage.put({

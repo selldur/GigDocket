@@ -4,8 +4,10 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   readLastCrashLog,
+  readLastCrashLogSync,
   resolveCrashLogPath,
   writeCrashLog,
+  writeCrashLogSync,
 } from '../../src/core/diagnostics/crashLog.js';
 import { createLogger } from '../../src/core/diagnostics/logger.js';
 import {
@@ -222,5 +224,36 @@ describe('crashLog', () => {
     expect(Buffer.byteLength(truncated ?? '', 'utf8')).toBeLessThanOrEqual(128);
     expect(truncated).toContain('[truncated]');
     expect(truncated).not.toContain('\uFFFD');
+  });
+
+  it('preserves stack traces and scrubs before truncating in sync helpers', () => {
+    const dir = createTempDir();
+    const crashPath = path.join(dir, 'last-crash.log');
+
+    const secret = 'sync-fatal-secret-9999';
+    const err = new Error(`Fatal failure token=${secret}`);
+    writeCrashLogSync(crashPath, err, { extraSecrets: [secret] });
+
+    const readBack = readLastCrashLogSync(crashPath, { extraSecrets: [secret] });
+    expect(readBack).not.toBeNull();
+    expect(readBack).toContain('[FATAL] [server]');
+    expect(readBack).toContain('Error: Fatal failure');
+    expect(readBack).not.toContain(secret);
+
+    // Place a secret straddling the truncation boundary to prove scrub runs first.
+    const boundarySecret = 'BOUNDARY_SECRET_1234567890';
+    fs.writeFileSync(
+      crashPath,
+      `${'x'.repeat(105)}${boundarySecret}${'y'.repeat(100)}`,
+      'utf8',
+    );
+    const bounded = readLastCrashLogSync(
+      crashPath,
+      { extraSecrets: [boundarySecret] },
+      128,
+    );
+    expect(bounded).not.toBeNull();
+    expect(bounded).not.toContain('BOUNDARY_SECRET');
+    expect(bounded).toContain('[truncated]');
   });
 });

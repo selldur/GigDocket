@@ -4,6 +4,7 @@ import type { EditTarget, Expense, ExpenseCategory, ReceiptMetadata } from '../a
 import {
   buildShiftTimestamps,
   formatLocalTime,
+  localDateFromIsoTimestamp,
   parseDecimalInput,
   parseDollarsToCents,
 } from '../utils/format.js';
@@ -61,7 +62,10 @@ export function EditEntrySheet({
     setError(null);
     if (target.kind === 'shift') {
       const { shift } = target;
-      setShiftDate(shift.shiftDate);
+      setShiftDate(
+        (shift.startedAt ? localDateFromIsoTimestamp(shift.startedAt) : null) ??
+          shift.shiftDate,
+      );
       setStartTime(shift.startedAt ? formatLocalTime(shift.startedAt) : '');
       setEndTime(shift.endedAt ? formatLocalTime(shift.endedAt) : '');
       setPlatform(shift.platform);

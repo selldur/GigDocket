@@ -34,7 +34,26 @@ export interface UseOfflineSyncResult {
   readonly refreshOfflineQueue: () => Promise<void>;
   readonly runSync: (onlyItemId?: string) => Promise<void>;
   readonly handleDiscardQueueItem: (id: string) => Promise<void>;
-  readonly clearQueueState: () => void;
+  readonly clearQueueState: (targetUserId?: string) => Promise<void>;
+}
+
+/** Pure guard determining whether background auto-sync should trigger. */
+export function shouldAutoSync(state: {
+  readonly hasUser: boolean;
+  readonly isOnline: boolean;
+  readonly queueLength: number;
+  readonly syncAuthExpired: boolean;
+  readonly syncErrorPaused: boolean;
+  readonly syncing: boolean;
+}): boolean {
+  return (
+    state.hasUser &&
+    state.isOnline &&
+    state.queueLength > 0 &&
+    !state.syncAuthExpired &&
+    !state.syncErrorPaused &&
+    !state.syncing
+  );
 }
 
 /**
@@ -53,11 +72,24 @@ export function useOfflineSync({
   const [offlineQueue, setOfflineQueue] = useState<OfflineQueueItem[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [syncAuthExpired, setSyncAuthExpired] = useState(false);
+  const [syncErrorPaused, setSyncErrorPaused] = useState(false);
 
-  const clearQueueState = useCallback(() => {
-    setOfflineQueue([]);
-    setSyncAuthExpired(false);
-  }, []);
+  const clearQueueState = useCallback(
+    async (targetUserId?: string) => {
+      const uid = targetUserId ?? user?.id;
+      if (uid) {
+        try {
+          await defaultOfflineQueueStorage.clearUser(uid);
+        } catch {
+          // Best-effort IndexedDB cleanup on sign-out.
+        }
+      }
+      setOfflineQueue([]);
+      setSyncAuthExpired(false);
+      setSyncErrorPaused(false);
+    },
+    [user],
+  );
 
   const refreshOfflineQueue = useCallback(async () => {
     if (!user) {
@@ -86,6 +118,7 @@ export function useOfflineSync({
         return;
       }
       setSyncing(true);
+      setSyncErrorPaused(false);
       try {
         if (bootedOfflineRef.current) {
           try {
@@ -99,6 +132,7 @@ export function useOfflineSync({
             bootedOfflineRef.current = false;
           } catch (err) {
             if (isNetworkError(err)) {
+              setSyncErrorPaused(true);
               return;
             }
             throw err;
@@ -112,13 +146,21 @@ export function useOfflineSync({
         if (result.pausedReason === 'auth_expired') {
           setSyncAuthExpired(true);
           showToast('Session expired — sign in to sync queued items.');
+        } else if (result.pausedReason === 'error') {
+          setSyncErrorPaused(true);
+          if (result.syncedCount > 0) {
+            onSynced();
+          }
         } else if (result.syncedCount > 0) {
           setSyncAuthExpired(false);
+          setSyncErrorPaused(false);
           onSynced();
           showToast(
             `Synced ${result.syncedCount} queued ${result.syncedCount === 1 ? 'item' : 'items'}.`,
           );
         }
+      } catch {
+        setSyncErrorPaused(true);
       } finally {
         setSyncing(false);
       }
@@ -129,6 +171,7 @@ export function useOfflineSync({
   const handleDiscardQueueItem = useCallback(
     async (id: string) => {
       await defaultOfflineQueueStorage.remove(id);
+      setSyncErrorPaused(false);
       await refreshOfflineQueue();
       showToast('Queued item discarded.');
     },
@@ -137,6 +180,7 @@ export function useOfflineSync({
 
   useEffect(() => {
     const handleOnline = () => {
+      setSyncErrorPaused(false);
       setIsOnline(true);
       onSynced();
     };
@@ -153,15 +197,26 @@ export function useOfflineSync({
 
   useEffect(() => {
     if (
-      user &&
-      isOnline &&
-      offlineQueue.length > 0 &&
-      !syncAuthExpired &&
-      !syncing
+      shouldAutoSync({
+        hasUser: Boolean(user),
+        isOnline,
+        queueLength: offlineQueue.length,
+        syncAuthExpired,
+        syncErrorPaused,
+        syncing,
+      })
     ) {
       void runSync();
     }
-  }, [user, isOnline, offlineQueue.length, syncAuthExpired, syncing, runSync]);
+  }, [
+    user,
+    isOnline,
+    offlineQueue.length,
+    syncAuthExpired,
+    syncErrorPaused,
+    syncing,
+    runSync,
+  ]);
 
   return {
     isOnline,

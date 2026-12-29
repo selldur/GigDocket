@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client.js';
 import type {
   ActiveShift,
@@ -70,6 +70,7 @@ export function TodayTab({
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const requestSeqRef = useRef(0);
 
   const [irsEnabled, setIrsEnabled] = useState(() => readStorageBoolean(IRS_ENABLED_KEY));
   const [irsRateCents, setIrsRateCents] = useState(() =>
@@ -99,6 +100,7 @@ export function TodayTab({
   }, [userId, refreshToken]);
 
   const loadData = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     setLoading(true);
     setError(null);
     const params = getPeriodParams(period);
@@ -108,13 +110,17 @@ export function TodayTab({
         api.listShifts({ ...params, limit: 5 }),
         api.listExpenses({ ...params, limit: 5 }),
       ]);
+      if (seq !== requestSeqRef.current) return;
       setSummary(sumRes.summary);
       setShifts(shiftRes.shifts);
       setExpenses(expRes.expenses);
     } catch (err) {
+      if (seq !== requestSeqRef.current) return;
       setError(err instanceof ApiError ? err.message : 'Unable to load summary.');
     } finally {
-      setLoading(false);
+      if (seq === requestSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [period]);
 

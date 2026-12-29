@@ -170,6 +170,13 @@ export function toLocalIsoDate(date: Date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
+/** Return the local `YYYY-MM-DD` calendar date for an ISO-8601 timestamp, or `null` if invalid. */
+export function localDateFromIsoTimestamp(isoTimestamp: string): string | null {
+  const ms = Date.parse(isoTimestamp);
+  if (!Number.isFinite(ms)) return null;
+  return toLocalIsoDate(new Date(ms));
+}
+
 /** Return today's local calendar date as `YYYY-MM-DD`. */
 export function todayIsoDate(): string {
   return toLocalIsoDate(new Date());

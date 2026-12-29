@@ -10,6 +10,7 @@ import {
   formatMiles,
   formatMpg,
   formatPricePerGallon,
+  localDateFromIsoTimestamp,
   parseDecimalInput,
   parseDollarsToCents,
 } from '../../src/web/utils/format.js';
@@ -58,5 +59,14 @@ describe('Web formatting & input parsing utils', () => {
     expect(overnight?.durationMinutes).toBe(210);
 
     expect(buildShiftTimestamps('2026-02-30', '09:00', '10:00')).toBeNull();
+    expect(localDateFromIsoTimestamp('not-a-date')).toBeNull();
+
+    // Round-trip overnight shift anchored to startedAt local date (no +24h drift).
+    const initial = buildShiftTimestamps('2026-12-28', '22:00', '01:30');
+    expect(initial).not.toBeNull();
+    const anchoredDate = localDateFromIsoTimestamp(initial!.startedAt);
+    expect(anchoredDate).toBe('2026-12-28');
+    const roundTripped = buildShiftTimestamps(anchoredDate!, '22:00', '01:30');
+    expect(roundTripped).toEqual(initial);
   });
 });

@@ -1,6 +1,6 @@
 import { ApiError, api } from '../api/client.js';
 import type { EndShiftPayload, NewShiftPayload } from '../api/types.js';
-import { EXPENSE_CATEGORY_LABELS, formatCents } from './format.js';
+import { EXPENSE_CATEGORY_LABELS, formatCents, localDateFromIsoTimestamp, todayIsoDate } from './format.js';
 import {
   defaultOfflineQueueStorage,
   generateOfflineId,
@@ -56,8 +56,9 @@ export async function collapseOfflineShiftEnd(
   const shiftDate =
     endPayload.shiftDate ??
     (startItem.payload.startedAt
-      ? startItem.payload.startedAt.slice(0, 10)
-      : new Date().toISOString().slice(0, 10));
+      ? localDateFromIsoTimestamp(startItem.payload.startedAt)
+      : null) ??
+    todayIsoDate();
   const combinedNotes = [startItem.payload.notes?.trim(), endPayload.notes?.trim()]
     .filter((note): note is string => Boolean(note))
     .join('\n');

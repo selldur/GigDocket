@@ -60,6 +60,7 @@ export interface OfflineQueueStorage {
   put(item: OfflineQueueItem): Promise<void>;
   list(userId: string): Promise<OfflineQueueItem[]>;
   remove(id: string): Promise<void>;
+  clearUser(userId: string): Promise<void>;
 }
 
 /** Generate a unique client-side offline queue item identifier. */
@@ -185,6 +186,33 @@ export const defaultOfflineQueueStorage: OfflineQueueStorage = {
     const db = await openOfflineDb();
     try {
       await runTx(db, 'readwrite', (store) => store.delete(id));
+    } finally {
+      db.close();
+    }
+  },
+
+  async clearUser(userId: string): Promise<void> {
+    const db = await openOfflineDb();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const tx = db.transaction(OFFLINE_STORE_NAME, 'readwrite');
+        const store = tx.objectStore(OFFLINE_STORE_NAME);
+        const index = store.index(OFFLINE_USER_INDEX);
+        const keysReq = index.getAllKeys(IDBKeyRange.only(userId));
+        keysReq.onsuccess = () => {
+          const keys = Array.isArray(keysReq.result) ? keysReq.result : [];
+          for (const key of keys) {
+            store.delete(key);
+          }
+        };
+        keysReq.onerror = () =>
+          reject(keysReq.error ?? new Error('Failed to list offline queue keys.'));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () =>
+          reject(tx.error ?? new Error('Failed to clear offline queue.'));
+        tx.onabort = () =>
+          reject(tx.error ?? new Error('Clearing offline queue was aborted.'));
+      });
     } finally {
       db.close();
     }

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../src/web/api/client.js';
+import { shouldAutoSync } from '../../src/web/hooks/useOfflineSync.js';
 import {
   deriveEffectiveActiveShift,
   OFFLINE_SHIFT_ID_PREFIX,
@@ -25,6 +26,13 @@ function createMemoryStorage(): OfflineQueueStorage {
     },
     async remove(id) {
       items.delete(id);
+    },
+    async clearUser(userId) {
+      for (const [id, item] of items.entries()) {
+        if (item.userId === userId) {
+          items.delete(id);
+        }
+      }
     },
   };
 }
@@ -157,5 +165,62 @@ describe('Offline queue & FIFO sync', () => {
     const unauth = await syncUserQueue('u1', { storage });
     expect(unauth.pausedReason).toBe('auth_expired');
     expect(unauth.remainingCount).toBe(1);
+  });
+
+  it('clears only the signed-out user queue and pauses auto-sync after errors', async () => {
+    const storage = createMemoryStorage();
+    await storage.put({
+      id: 'u1-item',
+      userId: 'u1',
+      createdAt: 1,
+      kind: 'create_shift',
+      payload: {
+        shiftDate: '2026-12-28',
+        platform: 'Uber',
+        startOdometer: 100,
+        endOdometer: 110,
+        grossCents: 2500,
+      },
+      lastError: null,
+    });
+    await storage.put({
+      id: 'u2-item',
+      userId: 'u2',
+      createdAt: 2,
+      kind: 'create_shift',
+      payload: {
+        shiftDate: '2026-12-28',
+        platform: 'Lyft',
+        startOdometer: 200,
+        endOdometer: 215,
+        grossCents: 3000,
+      },
+      lastError: null,
+    });
+
+    await storage.clearUser('u1');
+    expect(await storage.list('u1')).toHaveLength(0);
+    expect(await storage.list('u2')).toHaveLength(1);
+
+    expect(
+      shouldAutoSync({
+        hasUser: true,
+        isOnline: true,
+        queueLength: 1,
+        syncAuthExpired: false,
+        syncErrorPaused: true,
+        syncing: false,
+      }),
+    ).toBe(false);
+    expect(
+      shouldAutoSync({
+        hasUser: true,
+        isOnline: true,
+        queueLength: 1,
+        syncAuthExpired: false,
+        syncErrorPaused: false,
+        syncing: false,
+      }),
+    ).toBe(true);
   });
 });

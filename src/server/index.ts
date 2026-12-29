@@ -7,15 +7,16 @@ import {
   createLogger,
   openDatabase,
   parseEnvConfig,
+  readLastCrashLogSync,
   resolveCrashLogPath,
   resolveReceiptRoot,
-  scrubSensitiveText,
+  writeCrashLogSync,
   type AppConfig,
 } from '../core/index.js';
 import { createApp } from './app.js';
 import { APP_VERSION } from './types.js';
 
-const CRASH_READ_MAX_CHARS = 2000;
+const CRASH_READ_MAX_BYTES = 2048;
 const SESSION_PRUNE_INTERVAL_MS = 60 * 60 * 1000;
 const SHUTDOWN_FORCE_MS = 5000;
 
@@ -48,10 +49,10 @@ function runDiagnosticsCli(): void {
   });
 
   const dbExists = dbPath !== ':memory:' && fs.existsSync(dbPath);
-  const lastCrashLog = readScrubbedCrashLog(
-    dbPath,
-    extraSecrets,
-    originHost ? [originHost] : [],
+  const lastCrashLog = readLastCrashLogSync(
+    resolveCrashLogPath(dbPath),
+    { extraSecrets, hostnames: originHost ? [originHost] : undefined },
+    CRASH_READ_MAX_BYTES,
   );
   const hasLastCrashLog = lastCrashLog !== null;
 
@@ -144,7 +145,14 @@ function startServer(): void {
     staticDir,
     receiptRoot: resolveReceiptRoot(config.dbPath),
     readLastCrashLog: () =>
-      readScrubbedCrashLog(config.dbPath, extraSecrets, originHostnames),
+      readLastCrashLogSync(
+        resolveCrashLogPath(config.dbPath),
+        {
+          extraSecrets,
+          hostnames: originHostnames.length > 0 ? originHostnames : undefined,
+        },
+        CRASH_READ_MAX_BYTES,
+      ),
   });
 
   const server = serve({
@@ -203,7 +211,10 @@ function startServer(): void {
 
   process.on('uncaughtException', (err) => {
     logger.error('server', `Uncaught exception: ${err.message}`);
-    writeScrubbedCrashLog(config.dbPath, err, extraSecrets, originHostnames);
+    writeCrashLogSync(resolveCrashLogPath(config.dbPath), err, {
+      extraSecrets,
+      hostnames: originHostnames.length > 0 ? originHostnames : undefined,
+    });
     try {
       closeDatabase(dbResult.db);
     } catch {
@@ -215,7 +226,10 @@ function startServer(): void {
   process.on('unhandledRejection', (reason) => {
     const msg = reason instanceof Error ? reason.message : String(reason);
     logger.error('server', `Unhandled rejection: ${msg}`);
-    writeScrubbedCrashLog(config.dbPath, reason, extraSecrets, originHostnames);
+    writeCrashLogSync(resolveCrashLogPath(config.dbPath), reason, {
+      extraSecrets,
+      hostnames: originHostnames.length > 0 ? originHostnames : undefined,
+    });
     try {
       closeDatabase(dbResult.db);
     } catch {
@@ -223,43 +237,6 @@ function startServer(): void {
     }
     process.exit(1);
   });
-}
-
-function readScrubbedCrashLog(
-  dbPath: string,
-  extraSecrets: readonly string[],
-  hostnames: readonly string[],
-): string | null {
-  try {
-    const crashPath = resolveCrashLogPath(dbPath);
-    if (!fs.existsSync(crashPath)) return null;
-    const raw = fs.readFileSync(crashPath, 'utf8').slice(0, CRASH_READ_MAX_CHARS).trim();
-    if (!raw) return null;
-    return scrubSensitiveText(raw, { extraSecrets, hostnames });
-  } catch {
-    return null;
-  }
-}
-
-function writeScrubbedCrashLog(
-  dbPath: string,
-  reason: unknown,
-  extraSecrets: readonly string[],
-  hostnames: readonly string[],
-): void {
-  try {
-    const crashPath = resolveCrashLogPath(dbPath);
-    fs.mkdirSync(path.dirname(crashPath), { recursive: true });
-    const raw =
-      reason instanceof Error ? `${reason.name}: ${reason.message}` : String(reason);
-    const scrubbed = scrubSensitiveText(raw, { extraSecrets, hostnames });
-    const line = `[${new Date().toISOString()}] [FATAL] [server] ${scrubbed}\n`;
-    const tmpPath = `${crashPath}.tmp`;
-    fs.writeFileSync(tmpPath, line, 'utf8');
-    fs.renameSync(tmpPath, crashPath);
-  } catch {
-    // Crash logger must never throw inside a fatal handler.
-  }
 }
 
 if (process.argv.includes('--diagnostics')) {

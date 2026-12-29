@@ -122,7 +122,7 @@ export function App() {
     if (user) {
       clearUserDrafts(user.id);
       clearCachedPreferences(user.id);
-      await clearQueueState();
+      await clearQueueState(user.id);
     }
     clearOfflineUserHint();
     setSyncAuthExpired(false);
