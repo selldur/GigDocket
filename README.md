@@ -32,36 +32,31 @@
   <table>
     <thead>
       <tr>
-        <th width="50%" align="center">Light (<code>#F2F2F7</code>)</th>
-        <th width="50%" align="center">OLED Dark (<code>#000000</code>)</th>
+        <th width="33%" align="center">Summary</th>
+        <th width="33%" align="center">Shifts</th>
+        <th width="33%" align="center">Expenses</th>
       </tr>
     </thead>
     <tbody>
       <tr>
-        <td width="50%" align="center">
-          <img src="./docs/screenshots/today-light.png" alt="GigDocket Today view in Light mode showing weekly earnings, goal progress, and platform breakdown" width="280" /><br />
-          <em>Today — Week summary &amp; goals</em>
+        <td width="33%" align="center">
+          <img src="./docs/screenshots/summary-split.png" alt="GigDocket Summary view split 45 degrees between Light mode and OLED Dark mode showing weekly earnings, goal progress, and platform breakdown" width="240" /><br />
+          <em>Week default &amp; goals</em>
         </td>
-        <td width="50%" align="center">
-          <img src="./docs/screenshots/today-dark.png" alt="GigDocket Today view in OLED Dark mode showing weekly earnings, goal progress, and platform breakdown" width="280" /><br />
-          <em>Today — True OLED dark mode</em>
+        <td width="33%" align="center">
+          <img src="./docs/screenshots/shifts-split.png" alt="GigDocket Shifts view split 45 degrees between Light mode and OLED Dark mode showing live shift start and multi-app split shift history" width="240" /><br />
+          <em>Live Shift &amp; splits</em>
         </td>
-      </tr>
-      <tr>
-        <td width="50%" align="center">
-          <img src="./docs/screenshots/shifts-light.png" alt="GigDocket Shifts view showing live shift start and multi-app split shift history" width="280" /><br />
-          <em>Shifts — Live Shift &amp; multi-app splits</em>
-        </td>
-        <td width="50%" align="center">
-          <img src="./docs/screenshots/expenses-dark.png" alt="GigDocket Expenses view in OLED Dark mode showing fuel logging with full-tank MPG tracking" width="280" /><br />
-          <em>Expenses — Fuel MPG &amp; receipt logging</em>
+        <td width="33%" align="center">
+          <img src="./docs/screenshots/expenses-split.png" alt="GigDocket Expenses view split 45 degrees between Light mode and OLED Dark mode showing fuel logging with full-tank MPG toggle" width="240" /><br />
+          <em>Fuel MPG &amp; receipts</em>
         </td>
       </tr>
     </tbody>
   </table>
 </div>
 
-<sub>Screenshots captured with synthetic demo data (`390×844` @ 2× mobile viewport).</sub>
+<sub>45° Light (<code>#F2F2F7</code>) / OLED Dark (<code>#000000</code>) split · captured with synthetic demo data (<code>390×844</code> @ 2× mobile viewport).</sub>
 
 ---
 
@@ -79,8 +74,8 @@
 ### Option 1 — Pre-built Multi-Arch Container (`GHCR`: `amd64` + `arm64`)
 Pull the official non-root image directly from GitHub Container Registry without cloning or building locally:
 ```bash
-podman pull ghcr.io/selldur/gigdocket:1.0.2
-# or: docker pull ghcr.io/selldur/gigdocket:1.0.2
+podman pull ghcr.io/selldur/gigdocket:1.0.3
+# or: docker pull ghcr.io/selldur/gigdocket:1.0.3
 ```
 See [docs/self-hosting.md](./docs/self-hosting.md) for a ready-to-use pull-only `compose.yaml`, reverse proxy configs, NAS notes, and nightly automated backups.
 

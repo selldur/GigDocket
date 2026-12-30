@@ -71,7 +71,7 @@ export function TodayTab({
   onOpenDiagnostics,
   onShowToast,
 }: TodayTabProps) {
-  const [period, setPeriod] = useState<PeriodKey>('today');
+  const [period, setPeriod] = useState<PeriodKey>('week');
   const [summary, setSummary] = useState<PeriodSummary | null>(null);
   const [shifts, setShifts] = useState<Shift[]>([]);
   const [expenses, setExpenses] = useState<Expense[]>([]);
@@ -224,23 +224,25 @@ export function TodayTab({
 
       {showContent && summary && (
         <>
-          {!hasActivity ? (
-            <section className="surface state-box">
-              <EmptyRoadIllustration />
-              <div style={{ fontWeight: 600 }}>No activity yet</div>
-              <p className="muted" style={{ margin: 0 }}>
-                Log your first shift with start and end odometer readings to see
-                real net earnings and $/mi.
-              </p>
-              <button
-                type="button"
-                className={activeShift ? 'btn-secondary' : 'btn-primary'}
-                onClick={onGoToShifts}
-              >
-                Log First Shift
-              </button>
-            </section>
-          ) : (
+          {!hasActivity ? (() => {
+            const emptyCopy = getEmptyPeriodCopy(period);
+            return (
+              <section className="surface state-box">
+                <EmptyRoadIllustration />
+                <div style={{ fontWeight: 600 }}>{emptyCopy.title}</div>
+                <p className="muted" style={{ margin: 0 }}>
+                  {emptyCopy.body}
+                </p>
+                <button
+                  type="button"
+                  className={activeShift ? 'btn-secondary' : 'btn-primary'}
+                  onClick={onGoToShifts}
+                >
+                  {emptyCopy.cta}
+                </button>
+              </section>
+            );
+          })() : (
             <div className="hero-grid">
               <HeroMetric label="Net" value={formatCents(summary.netCents)} tone={netClass} />
               <HeroMetric label="Miles" value={formatMiles(summary.totalMiles)} />
@@ -366,6 +368,46 @@ function RecentActivity({ shifts, expenses }: { readonly shifts: readonly Shift[
       )}
     </>
   );
+}
+
+function getEmptyPeriodCopy(period: PeriodKey): {
+  readonly title: string;
+  readonly body: string;
+  readonly cta: string;
+} {
+  if (period === 'today') {
+    return {
+      title: 'No activity today',
+      body: 'Start or log a shift today to see your daily net earnings and $/mi.',
+      cta: 'Log a Shift',
+    };
+  }
+  if (period === 'week') {
+    return {
+      title: 'No activity this week',
+      body: 'Log a shift this week to see your weekly net earnings and $/mi.',
+      cta: 'Log a Shift',
+    };
+  }
+  if (period === 'month') {
+    return {
+      title: 'No activity this month',
+      body: 'Log a shift this month to see your monthly net earnings and $/mi.',
+      cta: 'Log a Shift',
+    };
+  }
+  if (period === 'ytd') {
+    return {
+      title: 'No activity this year',
+      body: 'Log a shift this year to see your year-to-date net earnings and $/mi.',
+      cta: 'Log a Shift',
+    };
+  }
+  return {
+    title: 'No activity yet',
+    body: 'Log your first shift with start and end odometer readings to see real net earnings and $/mi.',
+    cta: 'Log First Shift',
+  };
 }
 
 function getPeriodParams(
