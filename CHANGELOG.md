@@ -5,6 +5,13 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-30
+
+### Added
+- **Companion API Opt-In Bearer Auth:** Added opt-in `authMode: 'bearer'` on `POST /api/auth/login` (`Cache-Control: no-store`, no `Set-Cookie`, returning `{ user, sessionToken, expiresAt }`) reusing SQLite `sessions.ts` (`verifySession`/`logout`) for `GigDocket-iOS` Keychain Access Group clients. Enforced strict single-auth resolution (invalid `Authorization` headers never fall back to cookies) and bypassed browser `Origin` CSRF checks strictly for verified Bearer requests while keeping cookie auth, browser CSRF, and `Content-Type: application/json` enforcement unchanged. Added `authMethod` to `GET /api/auth/status` and Bearer-aware `/api/auth/logout` & `/api/auth/logout-all`.
+- **Server-Synced Live `+1 Stop` Counter (SQLite `v10`):** Added nullable `active_shifts.stops_count` (`>= 0`), generalized `PATCH /api/shifts/active` to accept `startOdometer`, absolute `stopsCount`, and atomic transactional `stopsDelta` (`+1` / `−1`, bounded `0..10,000`), and inherited active shift stops into `endActiveShift` unless explicitly overridden or cleared.
+- **Live Stop Counter UI & Offline Queue Folding:** Extracted `LiveStopCounter` (`+1 Stop` + `−1` undo) in `LiveShiftCard`, added a compact `· N stops` badge to `LiveShiftPill`, and updated IndexedDB offline caching/folding/collapse (`offlineCache`, `offlineQueue`, `offlineSync`, `liveShiftQueue`) so offline stop taps survive reloads and collapse cleanly into completed shifts without orphaned updates.
+
 ## [1.0.3] - 2026-12-30
 
 ### Fixed

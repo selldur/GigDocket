@@ -3,15 +3,40 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AuthService } from '../../core/index.js';
 import { SESSION_COOKIE_NAME, type AppEnv } from '../types.js';
 
-/** Attaches the verified `AuthenticatedSession` (or `null`) to Hono context. */
+const BEARER_HEADER_RE = /^Bearer\s+(\S+)$/i;
+
+/** Extracts the opaque token from an `Authorization: Bearer <token>` header, if well-formed. */
+export function extractBearerToken(c: Context<AppEnv>): string | null {
+  const raw = c.req.header('authorization');
+  if (!raw) return null;
+  const match = BEARER_HEADER_RE.exec(raw.trim());
+  return match?.[1] ?? null;
+}
+
+/**
+ * Attaches the verified `AuthenticatedSession` and `authMethod` to Hono context.
+ * Strict single-auth rule: if an `Authorization` header is present, only Bearer
+ * verification runs (never falling back to a browser session cookie).
+ */
 export function sessionMiddleware(
   auth: AuthService,
   options?: { readonly readOnly?: boolean },
 ): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
-    const token = getCookie(c, SESSION_COOKIE_NAME);
-    const verified = token ? auth.verifySession(token, options) : null;
+    const hasAuthHeader = c.req.header('authorization') !== undefined;
+    if (hasAuthHeader) {
+      const bearerToken = extractBearerToken(c);
+      const verified = bearerToken ? auth.verifySession(bearerToken, options) : null;
+      c.set('session', verified);
+      c.set('authMethod', verified ? 'bearer' : null);
+      await next();
+      return;
+    }
+
+    const cookieToken = getCookie(c, SESSION_COOKIE_NAME);
+    const verified = cookieToken ? auth.verifySession(cookieToken, options) : null;
     c.set('session', verified);
+    c.set('authMethod', verified ? 'cookie' : null);
     await next();
   };
 }

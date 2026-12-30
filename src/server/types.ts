@@ -7,7 +7,7 @@ import type {
 } from '../core/index.js';
 
 /** Single-source application version reported by /healthz and /diag. */
-export const APP_VERSION = '1.0.3';
+export const APP_VERSION = '1.1.0';
 export { SESSION_COOKIE_NAME } from '../core/index.js';
 
 /** Result of evaluating a rate-limit bucket. */
@@ -27,6 +27,7 @@ export interface LoginRateLimiter {
 export interface AppEnv {
   Variables: {
     session: AuthenticatedSession | null;
+    authMethod: 'cookie' | 'bearer' | null;
   };
 }
 

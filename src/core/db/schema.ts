@@ -231,6 +231,15 @@ const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 10,
+    up: (db) => {
+      db.exec(`
+        ALTER TABLE active_shifts
+          ADD COLUMN stops_count INTEGER CHECK(stops_count IS NULL OR stops_count >= 0);
+      `);
+    },
+  },
 ];
 
 /**

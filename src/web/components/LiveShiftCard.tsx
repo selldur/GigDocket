@@ -4,16 +4,19 @@ import type { ActiveShift, ToastPayload, Vehicle } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
 import { formatElapsed, formatLocalTime, formatMiles, localDateFromIsoTimestamp, parseStopsInput, todayIsoDate } from '../utils/format.js';
 import {
-  OFFLINE_SHIFT_ID_PREFIX,
-  defaultOfflineQueueStorage,
-  generateOfflineId,
+  queueLiveShiftCancel,
+  queueLiveShiftEnd,
+  queueLiveShiftStart,
+  queueLiveStartOdometerUpdate,
+  queueLiveStopDelta,
+} from '../utils/liveShiftQueue.js';
+import {
   isLocalOfflineShiftId,
   isNetworkError,
   type OfflineQueueItem,
-  type OfflineStartShiftItem,
 } from '../utils/offlineQueue.js';
-import { collapseOfflineShiftEnd } from '../utils/offlineSync.js';
 import { DraftResumeBanner } from './DraftResumeBanner.js';
+import { LiveStopCounter } from './LiveStopCounter.js';
 import {
   ShiftSplitsEditor,
   validateShiftPayInput,
@@ -42,7 +45,7 @@ interface LiveShiftCardProps {
   readonly onQueuedOffline: (message: string) => Promise<void>;
 }
 
-/** Handles starting, running, discarding, and ending a live shift with offline queueing. */
+/** Handles starting, running, stop-counting, discarding, and ending a live shift. */
 export function LiveShiftCard({
   userId,
   activeShift,
@@ -65,6 +68,8 @@ export function LiveShiftCard({
   const [notes, setNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [stopBusy, setStopBusy] = useState(false);
+  const [stopsEdited, setStopsEdited] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [hasUserEdited, setHasUserEdited] = useState(false);
   const [draft, setDraft] = useState<DraftCheckpoint<ShiftEndDraft> | null>(null);
@@ -72,10 +77,8 @@ export function LiveShiftCard({
   const discardTimerRef = useRef<number | null>(null);
   const draftScope = activeShift ? `shift_end:${activeShift.id}` : null;
 
-  useEffect(() => {
-    return () => {
-      if (discardTimerRef.current !== null) window.clearTimeout(discardTimerRef.current);
-    };
+  useEffect(() => () => {
+    if (discardTimerRef.current !== null) window.clearTimeout(discardTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -101,12 +104,31 @@ export function LiveShiftCard({
   }, [userId, draftScope]);
 
   useEffect(() => {
+    setStopsEdited(false);
+    setStops(
+      activeShift?.stopsCount !== null && activeShift?.stopsCount !== undefined
+        ? String(activeShift.stopsCount)
+        : '',
+    );
+  }, [activeShift?.id]);
+
+  useEffect(() => {
+    if (!stopsEdited) {
+      setStops(
+        activeShift?.stopsCount !== null && activeShift?.stopsCount !== undefined
+          ? String(activeShift.stopsCount)
+          : '',
+      );
+    }
+  }, [activeShift?.stopsCount, stopsEdited]);
+
+  useEffect(() => {
     if (!hasUserEdited || !draftScope || !activeShift) return;
     const hasCustomNotes = notes.trim() !== '' && notes !== activeShift.notes;
-    const dirty = endOdo.trim() !== '' || gross.trim() !== '' || tips.trim() !== '' || stops.trim() !== '' || splitRows.length >= 2 || hasCustomNotes || platform !== 'Uber';
+    const dirty = endOdo.trim() !== '' || gross.trim() !== '' || tips.trim() !== '' || stopsEdited || splitRows.length >= 2 || hasCustomNotes || platform !== 'Uber';
     if (dirty) saveDraft<ShiftEndDraft>(userId, draftScope, { endOdo, platform, gross, tips, stops, splitRows, notes });
     else clearDraft(userId, draftScope);
-  }, [userId, draftScope, hasUserEdited, activeShift, endOdo, platform, gross, tips, stops, splitRows, notes]);
+  }, [userId, draftScope, hasUserEdited, activeShift, endOdo, platform, gross, tips, stops, stopsEdited, splitRows, notes]);
 
   const parsedStart = startOdo.trim() === '' ? null : Number(startOdo);
   const parsedEnd = endOdo.trim() === '' ? null : Number(endOdo);
@@ -125,6 +147,7 @@ export function LiveShiftCard({
     clearDraft(userId, `shift_end:${shiftId}`);
     setDraft(null);
     setHasUserEdited(false);
+    setStopsEdited(false);
     setStartOdo('');
     setEndOdo('');
     setGross('');
@@ -143,19 +166,11 @@ export function LiveShiftCard({
     setGross(typeof d.gross === 'string' ? d.gross : '');
     setTips(typeof d.tips === 'string' ? d.tips : '');
     setStops(typeof d.stops === 'string' ? d.stops : '');
+    setStopsEdited(typeof d.stops === 'string' && d.stops.trim() !== '');
     setSplitRows(Array.isArray(d.splitRows) ? [...d.splitRows] : []);
     setNotes(typeof d.notes === 'string' ? d.notes : '');
     setDraft(null);
     setHasUserEdited(true);
-  }
-
-  async function queueStartOffline(payload: { startOdometer?: number; startedAt: string; notes?: string }) {
-    await defaultOfflineQueueStorage.put({
-      id: generateOfflineId(OFFLINE_SHIFT_ID_PREFIX), userId, createdAt: Date.now(), kind: 'start_shift', payload, lastError: null,
-    });
-    setStartOdo('');
-    setNotes('');
-    await onQueuedOffline('Shift started offline — queued for sync.');
   }
 
   async function handleStart(e: FormEvent) {
@@ -183,7 +198,10 @@ export function LiveShiftCard({
     };
     try {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        await queueStartOffline(payload);
+        await queueLiveShiftStart(userId, payload);
+        setStartOdo('');
+        setNotes('');
+        await onQueuedOffline('Shift started offline — queued for sync.');
         return;
       }
       const res = await api.startShift(payload);
@@ -193,7 +211,10 @@ export function LiveShiftCard({
       onChanged(validatedStart !== undefined ? 'Shift started.' : 'Shift timer started — add start odometer at your car.');
     } catch (err) {
       if (isNetworkError(err)) {
-        await queueStartOffline(payload);
+        await queueLiveShiftStart(userId, payload);
+        setStartOdo('');
+        setNotes('');
+        await onQueuedOffline('Shift started offline — queued for sync.');
         return;
       }
       setFormError(err instanceof ApiError ? err.message : 'Could not start shift.');
@@ -210,33 +231,11 @@ export function LiveShiftCard({
       return;
     }
     setSaving(true);
-    const queueUpdateOffline = async () => {
-      await defaultOfflineQueueStorage.put({
-        id: generateOfflineId('offline-start-odo-'), userId, createdAt: Date.now(), kind: 'update_active_shift',
-        activeShiftId: activeShift.id, payload: { startOdometer: parsedStart }, lastError: null,
-      });
-      setStartOdo('');
-      await onQueuedOffline('Start odometer queued offline.');
-    };
-
     try {
-      if (isLocalOfflineShiftId(activeShift.id)) {
-        const localStart = offlineQueue.find(
-          (item): item is OfflineStartShiftItem => item.id === activeShift.id && item.kind === 'start_shift',
-        );
-        if (localStart) {
-          await defaultOfflineQueueStorage.put({
-            ...localStart,
-            payload: { ...localStart.payload, startOdometer: parsedStart },
-            lastError: null,
-          });
-          setStartOdo('');
-          await onQueuedOffline('Start odometer saved offline.');
-          return;
-        }
-      }
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        await queueUpdateOffline();
+      if (isLocalOfflineShiftId(activeShift.id) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        const mode = await queueLiveStartOdometerUpdate(userId, activeShift, offlineQueue, parsedStart);
+        setStartOdo('');
+        await onQueuedOffline(mode === 'local' ? 'Start odometer saved offline.' : 'Start odometer queued offline.');
         return;
       }
       const res = await api.updateActiveShift({ startOdometer: parsedStart });
@@ -245,12 +244,41 @@ export function LiveShiftCard({
       onChanged('Start odometer saved.');
     } catch (err) {
       if (isNetworkError(err)) {
-        await queueUpdateOffline();
+        await queueLiveStartOdometerUpdate(userId, activeShift, offlineQueue, parsedStart);
+        setStartOdo('');
+        await onQueuedOffline('Start odometer queued offline.');
         return;
       }
       setFormError(err instanceof ApiError ? err.message : 'Could not save start odometer.');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleStopDelta(delta: 1 | -1) {
+    const nextStops = (activeShift?.stopsCount ?? 0) + delta;
+    if (!activeShift || stopBusy || nextStops < 0 || nextStops > 10_000) return;
+    setFormError(null);
+    setStopBusy(true);
+    try {
+      if (isLocalOfflineShiftId(activeShift.id) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        const mode = await queueLiveStopDelta(userId, activeShift, offlineQueue, delta);
+        if (mode === 'local') setStopsEdited(false);
+        await onQueuedOffline(delta > 0 ? '+1 stop saved offline.' : 'Stop count updated offline.');
+        return;
+      }
+      const res = await api.updateActiveShift({ stopsDelta: delta });
+      setStopsEdited(false);
+      onActiveShiftChange(res.activeShift);
+    } catch (err) {
+      if (isNetworkError(err)) {
+        await queueLiveStopDelta(userId, activeShift, offlineQueue, delta);
+        await onQueuedOffline(delta > 0 ? '+1 stop queued offline.' : 'Stop undo queued offline.');
+        return;
+      }
+      setFormError(err instanceof ApiError ? err.message : 'Could not update stop count.');
+    } finally {
+      setStopBusy(false);
     }
   }
 
@@ -273,35 +301,18 @@ export function LiveShiftCard({
       platform: pay.platform,
       grossCents: pay.grossCents,
       tipsCents: pay.tipsCents,
-      ...(stopsCount !== null ? { stopsCount } : {}),
+      ...(stopsEdited && stopsCount === null ? { stopsCount: null } : stopsCount !== null ? { stopsCount } : {}),
       ...(pay.splits ? { splits: pay.splits } : {}),
       ...(vehicleId ? { vehicleId } : {}),
       notes: notes.trim() || undefined,
       endedAt: new Date().toISOString(),
       shiftDate: localDateFromIsoTimestamp(activeShift.startedAt) ?? todayIsoDate(),
     };
-    const queueEndOffline = async () => {
-      await defaultOfflineQueueStorage.put({
-        id: generateOfflineId('offline-end-'), userId, createdAt: Date.now(), kind: 'end_shift', activeShiftId: activeShift.id, payload, lastError: null,
-      });
-      resetEndState(activeShift.id);
-      await onQueuedOffline('Shift end queued offline — will sync when online.');
-    };
-
     try {
-      if (isLocalOfflineShiftId(activeShift.id)) {
-        const localStart = offlineQueue.find(
-          (item): item is OfflineStartShiftItem => item.id === activeShift.id && item.kind === 'start_shift',
-        );
-        if (localStart) {
-          await collapseOfflineShiftEnd(defaultOfflineQueueStorage, userId, localStart, payload);
-          resetEndState(activeShift.id);
-          await onQueuedOffline('Shift saved offline — queued for sync.');
-          return;
-        }
-      }
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        await queueEndOffline();
+      if (isLocalOfflineShiftId(activeShift.id) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        const mode = await queueLiveShiftEnd(userId, activeShift, offlineQueue, payload);
+        resetEndState(activeShift.id);
+        await onQueuedOffline(mode === 'collapsed' ? 'Shift saved offline — queued for sync.' : 'Shift end queued offline — will sync when online.');
         return;
       }
       await api.endShift(payload);
@@ -311,7 +322,9 @@ export function LiveShiftCard({
       onChanged('Shift ended and saved.');
     } catch (err) {
       if (isNetworkError(err)) {
-        await queueEndOffline();
+        await queueLiveShiftEnd(userId, activeShift, offlineQueue, payload);
+        resetEndState(activeShift.id);
+        await onQueuedOffline('Shift end queued offline — will sync when online.');
         return;
       }
       setFormError(err instanceof ApiError ? err.message : 'Could not end shift.');
@@ -335,27 +348,11 @@ export function LiveShiftCard({
     }
     setSaving(true);
     setFormError(null);
-    const queueCancelOffline = async () => {
-      await defaultOfflineQueueStorage.put({
-        id: generateOfflineId('offline-cancel-'),
-        userId,
-        createdAt: Date.now(),
-        kind: 'cancel_shift',
-        activeShiftId: activeShift.id,
-        lastError: null,
-      });
-      resetEndState(activeShift.id);
-      await onQueuedOffline('Shift discard queued offline — will sync when online.');
-    };
     try {
-      if (isLocalOfflineShiftId(activeShift.id)) {
-        await defaultOfflineQueueStorage.remove(activeShift.id);
+      if (isLocalOfflineShiftId(activeShift.id) || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+        const mode = await queueLiveShiftCancel(userId, activeShift.id);
         resetEndState(activeShift.id);
-        await onQueuedOffline('Offline shift discarded.');
-        return;
-      }
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        await queueCancelOffline();
+        await onQueuedOffline(mode === 'local' ? 'Offline shift discarded.' : 'Shift discard queued offline — will sync when online.');
         return;
       }
       await api.cancelActiveShift();
@@ -364,7 +361,9 @@ export function LiveShiftCard({
       onChanged('Active shift discarded.');
     } catch (err) {
       if (isNetworkError(err)) {
-        await queueCancelOffline();
+        await queueLiveShiftCancel(userId, activeShift.id);
+        resetEndState(activeShift.id);
+        await onQueuedOffline('Shift discard queued offline — will sync when online.');
         return;
       }
       setFormError(err instanceof ApiError ? err.message : 'Could not discard shift.');
@@ -408,6 +407,11 @@ export function LiveShiftCard({
             {activeShift.startOdometer !== null ? `Start Odo ${activeShift.startOdometer}` : 'Start Odo pending'}
           </div>
         </div>
+        <LiveStopCounter
+          stopsCount={activeShift.stopsCount}
+          busy={saving || stopBusy}
+          onDelta={(delta) => void handleStopDelta(delta)}
+        />
       </div>
       <form className="form-stack" style={{ marginTop: 12 }} onSubmit={handleEnd}>
         {formError && <div className="error-banner" role="alert">{formError}</div>}
@@ -452,7 +456,7 @@ export function LiveShiftCard({
         />
         <div className="field">
           <label htmlFor="live-shift-stops">Stops (Optional)</label>
-          <input id="live-shift-stops" type="text" inputMode="numeric" autoComplete="off" placeholder="e.g. 14" value={stops} onChange={(e) => { setHasUserEdited(true); setStops(e.target.value); }} />
+          <input id="live-shift-stops" type="text" inputMode="numeric" autoComplete="off" placeholder="e.g. 14" value={stops} onChange={(e) => { setHasUserEdited(true); setStopsEdited(true); setStops(e.target.value); }} />
         </div>
         <VehiclePickerField id="live-end-vehicle" vehicles={vehicles} value={vehicleId} onChange={setVehicleId} />
         <div className="field">

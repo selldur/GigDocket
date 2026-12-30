@@ -48,6 +48,7 @@ export interface AuthStatus {
   readonly needsBootstrap: boolean;
   readonly user: PublicUser | null;
   readonly activeSessionCount?: number;
+  readonly authMethod?: 'cookie' | 'bearer' | null;
 }
 
 /** Primary bottom-bar navigation tab keys. */

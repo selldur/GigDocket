@@ -10,8 +10,8 @@ import {
   newShiftSchema,
   startActiveShift,
   startShiftSchema,
+  updateActiveShift,
   updateActiveShiftSchema,
-  updateActiveShiftStartOdometer,
   updateShift,
 } from '../../core/index.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -115,15 +115,24 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
     );
     if (!body.ok) return body.response;
 
-    const activeShift = updateActiveShiftStartOdometer(
-      deps.db,
-      session.user.id,
-      body.data,
-    );
-    if (!activeShift) {
-      return c.json({ error: 'NOT_FOUND', message: 'No active shift in progress' }, 404);
+    try {
+      const activeShift = updateActiveShift(
+        deps.db,
+        session.user.id,
+        body.data,
+      );
+      if (!activeShift) {
+        return c.json({ error: 'NOT_FOUND', message: 'No active shift in progress' }, 404);
+      }
+      return c.json({ activeShift });
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : 'Failed to update active shift';
+      if (message.includes('Stops count must be between')) {
+        return c.json({ error: 'VALIDATION_ERROR', message }, 400);
+      }
+      throw err;
     }
-    return c.json({ activeShift });
   });
 
   routes.post('/shifts/active/end', async (c) => {

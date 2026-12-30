@@ -43,6 +43,8 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.use('*', securityHeadersMiddleware());
+  app.use('/api/*', sessionMiddleware(deps.auth));
+  app.use('/diag', sessionMiddleware(deps.auth, { readOnly: true }));
   app.use('*', csrfOriginMiddleware(deps.config.appOrigin, deps.logger));
 
   const jsonBodyLimit = bodyLimit({
@@ -64,9 +66,6 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
     }
     return jsonBodyLimit(c, next);
   });
-
-  app.use('/api/*', sessionMiddleware(deps.auth));
-  app.use('/diag', sessionMiddleware(deps.auth, { readOnly: true }));
 
   app.route('/api/auth', createAuthRoutes(deps));
   app.route('/api', createAdminBackupRoutes(deps));

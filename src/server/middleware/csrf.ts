@@ -26,23 +26,28 @@ export function csrfOriginMiddleware(
       return;
     }
 
-    const requestOrigin = resolveRequestOrigin(
-      c.req.header('origin'),
-      c.req.header('referer'),
-    );
+    const isVerifiedBearer =
+      c.get('authMethod') === 'bearer' && c.get('session') !== null;
 
-    if (!requestOrigin || requestOrigin !== appOrigin) {
-      logger.warn(
-        'csrf',
-        `Blocked ${method} ${c.req.path} due to origin mismatch`,
+    if (!isVerifiedBearer) {
+      const requestOrigin = resolveRequestOrigin(
+        c.req.header('origin'),
+        c.req.header('referer'),
       );
-      return c.json(
-        {
-          error: 'FORBIDDEN_ORIGIN',
-          message: 'Request origin is not allowed',
-        },
-        403,
-      );
+
+      if (!requestOrigin || requestOrigin !== appOrigin) {
+        logger.warn(
+          'csrf',
+          `Blocked ${method} ${c.req.path} due to origin mismatch`,
+        );
+        return c.json(
+          {
+            error: 'FORBIDDEN_ORIGIN',
+            message: 'Request origin is not allowed',
+          },
+          403,
+        );
+      }
     }
 
     if (

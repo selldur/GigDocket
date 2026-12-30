@@ -389,3 +389,19 @@ describe('parseEnvConfig', () => {
     expect(() => parseEnvConfig({ APP_ORIGIN: 'not-a-url' })).toThrow();
   });
 });
+
+describe('updateActiveShiftSchema (v1.1.0)', () => {
+  it('accepts startOdometer, stopsCount, or stopsDelta and rejects empty or conflicting payloads', () => {
+    expect(updateActiveShiftSchema.safeParse({ startOdometer: 1000 }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ stopsCount: 5 }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ stopsCount: null }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ stopsDelta: 1 }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ stopsDelta: -1 }).success).toBe(true);
+    expect(updateActiveShiftSchema.safeParse({ startOdometer: 1000, stopsDelta: 1 }).success).toBe(true);
+
+    expect(updateActiveShiftSchema.safeParse({}).success).toBe(false);
+    expect(updateActiveShiftSchema.safeParse({ stopsCount: 5, stopsDelta: 1 }).success).toBe(false);
+    expect(updateActiveShiftSchema.safeParse({ stopsDelta: 10_001 }).success).toBe(false);
+    expect(updateActiveShiftSchema.safeParse({ stopsDelta: 1.5 }).success).toBe(false);
+  });
+});

@@ -48,6 +48,11 @@ export function loadCachedActiveShift(userId: string): ActiveShift | null {
       id: parsed.id,
       userId: parsed.userId,
       startOdometer: parsed.startOdometer,
+      stopsCount:
+        typeof parsed.stopsCount === 'number' && Number.isFinite(parsed.stopsCount)
+          ? Math.round(parsed.stopsCount)
+          : null,
+      vehicleId: typeof parsed.vehicleId === 'string' ? parsed.vehicleId : null,
       startedAt: parsed.startedAt,
       notes: typeof parsed.notes === 'string' ? parsed.notes : '',
       createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : parsed.startedAt,

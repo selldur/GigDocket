@@ -99,9 +99,43 @@ export function isNetworkError(err: unknown): boolean {
   return false;
 }
 
+function applyActiveShiftUpdates(
+  base: ActiveShift,
+  queue: readonly OfflineQueueItem[],
+  userId: string,
+): ActiveShift {
+  let startOdometer = base.startOdometer;
+  let stopsCount = base.stopsCount;
+
+  for (const item of queue) {
+    if (
+      item.userId !== userId ||
+      item.kind !== 'update_active_shift' ||
+      item.activeShiftId !== base.id
+    ) {
+      continue;
+    }
+    if (item.payload.startOdometer !== undefined) {
+      startOdometer = item.payload.startOdometer;
+    }
+    if (item.payload.stopsCount !== undefined) {
+      stopsCount = item.payload.stopsCount;
+    } else if (item.payload.stopsDelta !== undefined) {
+      stopsCount = Math.max(
+        0,
+        Math.min(10_000, (stopsCount ?? 0) + item.payload.stopsDelta),
+      );
+    }
+  }
+
+  return startOdometer === base.startOdometer && stopsCount === base.stopsCount
+    ? base
+    : { ...base, startOdometer, stopsCount };
+}
+
 /**
- * Derive the effective active shift by overlaying queued offline `start_shift`
- * and `end_shift` items on top of the last known server active shift.
+ * Derive the effective active shift by overlaying queued offline `start_shift`,
+ * `update_active_shift`, and terminal items on top of the last known server shift.
  */
 export function deriveEffectiveActiveShift(
   serverActiveShift: ActiveShift | null,
@@ -115,15 +149,18 @@ export function deriveEffectiveActiveShift(
   if (localStart) {
     const startedAt =
       localStart.payload.startedAt ?? new Date(localStart.createdAt).toISOString();
-    return {
+    const base: ActiveShift = {
       id: localStart.id,
       userId,
       startOdometer: localStart.payload.startOdometer ?? null,
+      stopsCount: localStart.payload.stopsCount ?? null,
+      vehicleId: localStart.payload.vehicleId ?? null,
       startedAt,
       notes: localStart.payload.notes ?? '',
       createdAt: startedAt,
       updatedAt: startedAt,
     };
+    return applyActiveShiftUpdates(base, queue, userId);
   }
 
   if (serverActiveShift) {
@@ -137,22 +174,7 @@ export function deriveEffectiveActiveShift(
       return null;
     }
 
-    let latestStartOdoUpdate: OfflineUpdateActiveShiftItem | undefined;
-    for (const item of queue) {
-      if (
-        item.userId === userId &&
-        item.kind === 'update_active_shift' &&
-        item.activeShiftId === serverActiveShift.id
-      ) {
-        latestStartOdoUpdate = item;
-      }
-    }
-    if (latestStartOdoUpdate) {
-      return {
-        ...serverActiveShift,
-        startOdometer: latestStartOdoUpdate.payload.startOdometer,
-      };
-    }
+    return applyActiveShiftUpdates(serverActiveShift, queue, userId);
   }
 
   return serverActiveShift;

@@ -28,7 +28,7 @@ export function getActiveShift(
 ): ActiveShift | null {
   const row = db
     .prepare(
-      `SELECT id, user_id, start_odometer, vehicle_id, started_at, notes, created_at, updated_at
+      `SELECT id, user_id, start_odometer, stops_count, vehicle_id, started_at, notes, created_at, updated_at
        FROM active_shifts
        WHERE user_id = ?`,
     )
@@ -47,6 +47,7 @@ export function startActiveShift(
   const now = new Date().toISOString();
   const startedAt = parsed.startedAt ?? now;
   const startOdometer = parsed.startOdometer ?? null;
+  const stopsCount = parsed.stopsCount ?? null;
   const notes = parsed.notes ?? '';
 
   const vehicleId = withTransaction(db, () => {
@@ -61,9 +62,9 @@ export function startActiveShift(
 
     db.prepare(
       `INSERT INTO active_shifts (
-        id, user_id, start_odometer, vehicle_id, started_at, notes, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(id, userId, startOdometer, verifiedVehicleId, startedAt, notes, now, now);
+        id, user_id, start_odometer, stops_count, vehicle_id, started_at, notes, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).run(id, userId, startOdometer, stopsCount, verifiedVehicleId, startedAt, notes, now, now);
 
     return verifiedVehicleId;
   });
@@ -72,6 +73,7 @@ export function startActiveShift(
     id,
     userId,
     startOdometer,
+    stopsCount,
     vehicleId,
     startedAt,
     notes,
@@ -81,10 +83,10 @@ export function startActiveShift(
 }
 
 /**
- * Sets or updates `startOdometer` on the currently active live shift for `userId`.
- * Returns `null` if no active shift exists.
+ * Updates `startOdometer`, absolute `stopsCount`, or atomic `stopsDelta` on the
+ * currently active live shift for `userId`. Returns `null` if no active shift exists.
  */
-export function updateActiveShiftStartOdometer(
+export function updateActiveShift(
   db: DatabaseSync,
   userId: string,
   input: UpdateActiveShiftInput,
@@ -93,19 +95,39 @@ export function updateActiveShiftStartOdometer(
   const now = new Date().toISOString();
 
   return withTransaction<ActiveShift | null>(db, () => {
-    const result = db
-      .prepare(
-        `UPDATE active_shifts
-         SET start_odometer = ?, updated_at = ?
-         WHERE user_id = ?`,
-      )
-      .run(parsed.startOdometer, now, userId);
-    if (Number(result.changes) === 0) {
+    const existing = getActiveShift(db, userId);
+    if (!existing) {
       return null;
     }
+
+    const nextStartOdometer =
+      parsed.startOdometer !== undefined
+        ? parsed.startOdometer
+        : existing.startOdometer;
+
+    let nextStopsCount = existing.stopsCount;
+    if (parsed.stopsCount !== undefined) {
+      nextStopsCount = parsed.stopsCount;
+    } else if (parsed.stopsDelta !== undefined) {
+      const candidate = (existing.stopsCount ?? 0) + parsed.stopsDelta;
+      if (candidate < 0 || candidate > 10_000) {
+        throw new Error('Stops count must be between 0 and 10,000');
+      }
+      nextStopsCount = candidate;
+    }
+
+    db.prepare(
+      `UPDATE active_shifts
+       SET start_odometer = ?, stops_count = ?, updated_at = ?
+       WHERE user_id = ?`,
+    ).run(nextStartOdometer, nextStopsCount, now, userId);
+
     return getActiveShift(db, userId);
   });
 }
+
+/** Backwards-compatible alias for updating an active shift's start odometer or stops. */
+export const updateActiveShiftStartOdometer = updateActiveShift;
 
 /**
  * Atomically ends the active shift for `userId`, computes `durationMinutes`,
@@ -123,7 +145,7 @@ export function endActiveShift(
   return withTransaction<Shift>(db, () => {
     const row = db
       .prepare(
-        `SELECT id, user_id, start_odometer, vehicle_id, started_at, notes, created_at, updated_at
+        `SELECT id, user_id, start_odometer, stops_count, vehicle_id, started_at, notes, created_at, updated_at
          FROM active_shifts
          WHERE user_id = ?`,
       )
@@ -150,7 +172,8 @@ export function endActiveShift(
       parsed.tipsCents ?? 0,
       parsed.splits,
     );
-    const stopsCount = parsed.stopsCount ?? null;
+    const stopsCount =
+      parsed.stopsCount !== undefined ? parsed.stopsCount : active.stopsCount;
     const notes = parsed.notes !== undefined ? parsed.notes : active.notes;
     const rawVehicleId =
       parsed.vehicleId !== undefined ? parsed.vehicleId : (active.vehicleId ?? null);

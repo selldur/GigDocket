@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuthError } from '../../core/index.js';
 import {
   clearSessionCookie,
+  extractBearerToken,
   requireAdmin,
   requireAuth,
   setSessionCookie,
@@ -35,6 +36,7 @@ const registerBodySchema = z.object({
 const loginBodySchema = z.object({
   username: z.string().min(1).max(128),
   password: z.string().min(1).max(128),
+  authMode: z.enum(['cookie', 'bearer']).optional(),
 });
 
 const changePasswordBodySchema = z.object({
@@ -55,7 +57,10 @@ export function createAuthRoutes(deps: ServerDependencies): Hono<AppEnv> {
       needsBootstrap: deps.auth.countUsers() === 0,
       user: session?.user ?? null,
       ...(session
-        ? { activeSessionCount: deps.auth.countActiveSessions(session.user.id) }
+        ? {
+            activeSessionCount: deps.auth.countActiveSessions(session.user.id),
+            authMethod: c.get('authMethod'),
+          }
         : {}),
     });
   });
@@ -129,6 +134,17 @@ export function createAuthRoutes(deps: ServerDependencies): Hono<AppEnv> {
       const result = await deps.auth.login(body.data);
       rateLimiter.reset(userKey);
       rateLimiter.reset(acctKey);
+      if (body.data.authMode === 'bearer') {
+        c.header('Cache-Control', 'no-store');
+        return c.json(
+          {
+            user: result.user,
+            sessionToken: result.sessionToken,
+            expiresAt: result.expiresAt,
+          },
+          200,
+        );
+      }
       setSessionCookie(
         c,
         result.sessionToken,
@@ -142,6 +158,13 @@ export function createAuthRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.post('/logout', (c) => {
+    if (c.get('authMethod') === 'bearer') {
+      const bearerToken = extractBearerToken(c);
+      if (bearerToken) {
+        deps.auth.logout(bearerToken);
+      }
+      return c.json({ ok: true }, 200);
+    }
     const token = getCookie(c, SESSION_COOKIE_NAME);
     if (token) {
       deps.auth.logout(token);
@@ -198,7 +221,9 @@ export function createAuthRoutes(deps: ServerDependencies): Hono<AppEnv> {
     }
 
     const revokedSessions = deps.auth.logoutAllSessions(session.user.id);
-    clearSessionCookie(c, deps.config.cookieSecure);
+    if (c.get('authMethod') !== 'bearer') {
+      clearSessionCookie(c, deps.config.cookieSecure);
+    }
     return c.json({ ok: true, revokedSessions }, 200);
   });
 

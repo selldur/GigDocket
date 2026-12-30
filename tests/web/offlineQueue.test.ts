@@ -10,6 +10,7 @@ import {
 } from '../../src/web/utils/offlineQueue.js';
 import {
   collapseOfflineShiftEnd,
+  describeOfflineQueueItem,
   syncUserQueue,
 } from '../../src/web/utils/offlineSync.js';
 
@@ -269,6 +270,7 @@ describe('Offline queue & FIFO sync', () => {
         id: 'srv-1',
         userId: 'u1',
         startOdometer: null,
+        stopsCount: null,
         startedAt: '2026-12-29T10:00:00.000Z',
         notes: '',
         createdAt: '2026-12-29T10:00:00.000Z',
@@ -284,16 +286,45 @@ describe('Offline queue & FIFO sync', () => {
           payload: { startOdometer: 5000 },
           lastError: null,
         },
+        {
+          id: 'q-s1',
+          userId: 'u1',
+          createdAt: 2,
+          kind: 'update_active_shift',
+          activeShiftId: 'srv-1',
+          payload: { stopsDelta: 1 },
+          lastError: null,
+        },
+        {
+          id: 'q-s2',
+          userId: 'u1',
+          createdAt: 3,
+          kind: 'update_active_shift',
+          activeShiftId: 'srv-1',
+          payload: { stopsDelta: 1 },
+          lastError: null,
+        },
+        {
+          id: 'q-s3',
+          userId: 'u1',
+          createdAt: 4,
+          kind: 'update_active_shift',
+          activeShiftId: 'srv-1',
+          payload: { stopsDelta: -1 },
+          lastError: null,
+        },
       ],
       'u1',
     );
     expect(updatedView?.startOdometer).toBe(5000);
+    expect(updatedView?.stopsCount).toBe(1);
     expect(
       deriveEffectiveActiveShift(
         {
           id: 'srv-active-9',
           userId: 'u1',
           startOdometer: 5000,
+          stopsCount: null,
           startedAt: '2026-12-29T10:00:00.000Z',
           notes: '',
           createdAt: '2026-12-29T10:00:00.000Z',
@@ -339,7 +370,7 @@ describe('Offline queue & FIFO sync', () => {
     expect(remaining[0]?.id).toBe('q-conflict');
     expect(remaining[0]?.lastError).toBe('Duplicate shift');
 
-    // Collapse offline start without odometer using fallback startOdometer at end
+    // Collapse offline start without odometer using fallback startOdometer & folded stopsDelta
     const startNoOdo: OfflineStartShiftItem = {
       id: `${OFFLINE_SHIFT_ID_PREFIX}no-odo`,
       userId: 'u1',
@@ -349,6 +380,24 @@ describe('Offline queue & FIFO sync', () => {
       lastError: null,
     };
     await storage.put(startNoOdo);
+    await storage.put({
+      id: 'q-fold-stop-1',
+      userId: 'u1',
+      createdAt: 11,
+      kind: 'update_active_shift',
+      activeShiftId: startNoOdo.id,
+      payload: { stopsDelta: 1 },
+      lastError: null,
+    });
+    await storage.put({
+      id: 'q-fold-stop-2',
+      userId: 'u1',
+      createdAt: 12,
+      kind: 'update_active_shift',
+      activeShiftId: startNoOdo.id,
+      payload: { stopsDelta: 1 },
+      lastError: null,
+    });
     await collapseOfflineShiftEnd(storage, 'u1', startNoOdo, {
       startOdometer: 2000,
       endOdometer: 2030,
@@ -359,5 +408,42 @@ describe('Offline queue & FIFO sync', () => {
     const afterCollapse = await storage.list('u1');
     const collapsed = afterCollapse.find((i) => i.kind === 'create_shift' && i.id !== 'q-conflict');
     expect(collapsed?.kind === 'create_shift' ? collapsed.payload.startOdometer : null).toBe(2000);
+    expect(collapsed?.kind === 'create_shift' ? collapsed.payload.stopsCount : null).toBe(2);
+    expect(afterCollapse.some((i) => i.id.startsWith('q-fold-stop-'))).toBe(false);
+
+    // Verify describeOfflineQueueItem labels for active shift updates
+    expect(
+      describeOfflineQueueItem({
+        id: 'd1',
+        userId: 'u1',
+        createdAt: 1,
+        kind: 'update_active_shift',
+        activeShiftId: 'srv-1',
+        payload: { stopsDelta: 1 },
+        lastError: null,
+      }),
+    ).toEqual({ title: 'Update Live Shift', subtitle: '+1 Stop' });
+    expect(
+      describeOfflineQueueItem({
+        id: 'd2',
+        userId: 'u1',
+        createdAt: 1,
+        kind: 'update_active_shift',
+        activeShiftId: 'srv-1',
+        payload: { stopsDelta: -1 },
+        lastError: null,
+      }),
+    ).toEqual({ title: 'Update Live Shift', subtitle: '-1 Stop' });
+    expect(
+      describeOfflineQueueItem({
+        id: 'd3',
+        userId: 'u1',
+        createdAt: 1,
+        kind: 'update_active_shift',
+        activeShiftId: 'srv-1',
+        payload: { startOdometer: 1234 },
+        lastError: null,
+      }),
+    ).toEqual({ title: 'Set Start Odometer', subtitle: 'Start odo 1234' });
   });
 });

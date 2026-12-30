@@ -63,8 +63,8 @@
 ## ✨ Highlights
 
 - **Clean Native iOS PWA** — Apple Health / Wallet-inspired grouped canvas (`#F2F2F7` light / `#000000` OLED dark), Floating Pill Tab Bar, Live Shift Dynamic Pill banner, true iOS Bottom Sheets, and tabular numerals.
-- **Full Driver Ledger & Offline Sync** — Live Shift timer + Missed Log (always-blank odometer on entry), optional multi-app shift pay splits, stops count, and zero-tap-default multi-vehicle tracking (hidden until a 2nd car is added), custom work-week (`Mon–Sun` / `Sun–Sat`), fuel MPG with full/partial, same-odo top-offs & per-vehicle isolation, compressed receipts, earnings goals, inline SVG trends, IRS estimate, Schedule C CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
-- **Closed Invite-Only Security** — Server-side SQLite sessions (`node:sqlite`), `scrypt` password hashing, IP + account login rate limiting, and strict `APP_ORIGIN` CSRF checks.
+- **Full Driver Ledger & Offline Sync** — Live Shift timer with server-synced **`+1 Stop`** counter + Missed Log (always-blank odometer on entry), optional multi-app shift pay splits, stops count, and zero-tap-default multi-vehicle tracking (hidden until a 2nd car is added), custom work-week (`Mon–Sun` / `Sun–Sat`), fuel MPG with full/partial, same-odo top-offs & per-vehicle isolation, compressed receipts, earnings goals, inline SVG trends, IRS estimate, Schedule C CSV/Tax Packet ZIP export, IndexedDB offline queue, and 5-second Undo deletes.
+- **Closed Invite-Only Security** — Server-side SQLite sessions (`node:sqlite`), `scrypt` password hashing, IP + account login rate limiting, strict `APP_ORIGIN` CSRF checks, and opt-in `Authorization: Bearer` Companion API session auth for native clients (strictly verified-Bearer Origin CSRF bypass; cookie auth & CSRF unchanged).
 - **Self-Host Sovereignty & Privacy** — Zero telemetry, single SQLite file, one-tap admin `VACUUM INTO` snapshot backups with SHA-256 verification, and Zero-Leak scrubbed diagnostics via `/diag` and `--diagnostics`.
 
 ---
@@ -74,8 +74,8 @@
 ### Option 1 — Pre-built Multi-Arch Container (`GHCR`: `amd64` + `arm64`)
 Pull the official non-root image directly from GitHub Container Registry without cloning or building locally:
 ```bash
-podman pull ghcr.io/selldur/gigdocket:1.0.3
-# or: docker pull ghcr.io/selldur/gigdocket:1.0.3
+podman pull ghcr.io/selldur/gigdocket:1.1.0
+# or: docker pull ghcr.io/selldur/gigdocket:1.1.0
 ```
 See [docs/self-hosting.md](./docs/self-hosting.md) for a ready-to-use pull-only `compose.yaml`, reverse proxy configs, NAS notes, and nightly automated backups.
 

@@ -186,6 +186,7 @@ export const startShiftSchema: z.ZodType<StartShiftInput> = z.object({
     .max(9_999_999, 'Start odometer is out of range')
     .nullable()
     .optional(),
+  stopsCount: stopsCountSchema,
   vehicleId: vehicleIdSchema,
   startedAt: isoTimestampSchema.optional(),
   notes: z
@@ -195,14 +196,41 @@ export const startShiftSchema: z.ZodType<StartShiftInput> = z.object({
     .optional(),
 });
 
-/** Validates setting or updating the start odometer on an active live shift. */
-export const updateActiveShiftSchema: z.ZodType<UpdateActiveShiftInput> = z.object({
-  startOdometer: z
-    .number()
-    .finite('Start odometer must be finite')
-    .min(0, 'Start odometer cannot be negative')
-    .max(9_999_999, 'Start odometer is out of range'),
-});
+/** Validates updating an active live shift's start odometer, absolute stops count, or atomic stops delta. */
+export const updateActiveShiftSchema: z.ZodType<UpdateActiveShiftInput> = z
+  .object({
+    startOdometer: z
+      .number()
+      .finite('Start odometer must be finite')
+      .min(0, 'Start odometer cannot be negative')
+      .max(9_999_999, 'Start odometer is out of range')
+      .optional(),
+    stopsCount: stopsCountSchema,
+    stopsDelta: z
+      .number()
+      .int('Stops delta must be a whole number')
+      .min(-10_000, 'Stops delta is out of range')
+      .max(10_000, 'Stops delta is out of range')
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    const hasStartOdo = data.startOdometer !== undefined;
+    const hasStopsCount = data.stopsCount !== undefined;
+    const hasStopsDelta = data.stopsDelta !== undefined;
+    if (!hasStartOdo && !hasStopsCount && !hasStopsDelta) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'At least one active shift field (startOdometer, stopsCount, or stopsDelta) is required',
+      });
+    }
+    if (hasStopsCount && hasStopsDelta) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['stopsDelta'],
+        message: 'Provide either stopsCount or stopsDelta, not both',
+      });
+    }
+  });
 
 /** Validates the payload for ending an active shift. */
 export const endShiftSchema: z.ZodType<EndShiftInput> = z.object({

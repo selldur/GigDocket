@@ -111,10 +111,12 @@ export function mapShiftRow(row: Record<string, unknown>): Shift {
 
 /** Maps a SQLite `active_shifts` row into a domain `ActiveShift`. */
 export function mapActiveShiftRow(row: Record<string, unknown>): ActiveShift {
+  const rawStops = asNullableNumber(row.stops_count, 'stops_count');
   return {
     id: asString(row.id, 'id'),
     userId: asString(row.user_id, 'user_id'),
     startOdometer: asNullableNumber(row.start_odometer, 'start_odometer'),
+    stopsCount: rawStops === null ? null : Math.round(rawStops),
     vehicleId: asNullableString(row.vehicle_id, 'vehicle_id'),
     startedAt: asString(row.started_at, 'started_at'),
     notes: asString(row.notes, 'notes'),

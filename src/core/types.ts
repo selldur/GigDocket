@@ -172,6 +172,7 @@ export interface ActiveShift {
   readonly id: string;
   readonly userId: string;
   readonly startOdometer: number | null;
+  readonly stopsCount: number | null;
   readonly vehicleId?: string | null;
   readonly startedAt: string;
   readonly notes: string;
@@ -182,14 +183,17 @@ export interface ActiveShift {
 /** Validated input for starting a live shift. */
 export interface StartShiftInput {
   readonly startOdometer?: number | null;
+  readonly stopsCount?: number | null;
   readonly vehicleId?: string | null;
   readonly startedAt?: string;
   readonly notes?: string;
 }
 
-/** Validated input for setting or updating an active shift's start odometer. */
+/** Validated input for updating an active live shift's start odometer and/or stops count. */
 export interface UpdateActiveShiftInput {
-  readonly startOdometer: number;
+  readonly startOdometer?: number;
+  readonly stopsCount?: number | null;
+  readonly stopsDelta?: number;
 }
 
 /** Validated input for ending an active shift and finalizing it into shifts. */

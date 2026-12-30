@@ -53,11 +53,42 @@ export async function collapseOfflineShiftEnd(
   startItem: OfflineStartShiftItem,
   endPayload: EndShiftPayload,
 ): Promise<void> {
-  const startOdometer =
-    startItem.payload.startOdometer ?? endPayload.startOdometer ?? null;
+  const queuedItems = await storage.list(userId);
+  const foldedUpdateIds: string[] = [];
+  let foldedStartOdo = startItem.payload.startOdometer ?? null;
+  let foldedStops: number | null = startItem.payload.stopsCount ?? null;
+
+  for (const item of queuedItems) {
+    if (
+      item.userId === userId &&
+      item.kind === 'update_active_shift' &&
+      item.activeShiftId === startItem.id
+    ) {
+      foldedUpdateIds.push(item.id);
+      if (item.payload.startOdometer !== undefined) {
+        foldedStartOdo = item.payload.startOdometer;
+      }
+      if (item.payload.stopsCount !== undefined) {
+        foldedStops = item.payload.stopsCount;
+      } else if (item.payload.stopsDelta !== undefined) {
+        foldedStops = Math.max(
+          0,
+          Math.min(10_000, (foldedStops ?? 0) + item.payload.stopsDelta),
+        );
+      }
+    }
+  }
+
+  const startOdometer = foldedStartOdo ?? endPayload.startOdometer ?? null;
   if (startOdometer === null) {
     throw new Error('Start odometer is required before ending shift.');
   }
+  const stopsCount =
+    endPayload.stopsCount !== undefined ? endPayload.stopsCount : foldedStops;
+  const vehicleId =
+    endPayload.vehicleId !== undefined
+      ? endPayload.vehicleId
+      : startItem.payload.vehicleId;
   const shiftDate =
     endPayload.shiftDate ??
     (startItem.payload.startedAt
@@ -75,7 +106,8 @@ export async function collapseOfflineShiftEnd(
     endOdometer: endPayload.endOdometer,
     grossCents: endPayload.grossCents,
     tipsCents: endPayload.tipsCents ?? 0,
-    ...(endPayload.stopsCount !== undefined ? { stopsCount: endPayload.stopsCount } : {}),
+    ...(stopsCount !== null ? { stopsCount } : {}),
+    ...(vehicleId !== undefined ? { vehicleId } : {}),
     ...(endPayload.splits && endPayload.splits.length >= 2
       ? { splits: endPayload.splits }
       : {}),
@@ -93,6 +125,9 @@ export async function collapseOfflineShiftEnd(
     lastError: null,
   });
   await storage.remove(startItem.id);
+  for (const updateId of foldedUpdateIds) {
+    await storage.remove(updateId);
+  }
 }
 
 /** Produce a compact human-readable title and subtitle for the sync drawer UI. */
@@ -125,11 +160,27 @@ export function describeOfflineQueueItem(item: OfflineQueueItem): {
             ? `Start odo ${item.payload.startOdometer}`
             : 'Start odo pending',
       };
-    case 'update_active_shift':
+    case 'update_active_shift': {
+      const parts: string[] = [];
+      if (item.payload.startOdometer !== undefined) {
+        parts.push(`Start odo ${item.payload.startOdometer}`);
+      }
+      if (item.payload.stopsDelta !== undefined) {
+        const d = item.payload.stopsDelta;
+        parts.push(d > 0 ? `+${d} Stop` : `${d} Stop`);
+      } else if (item.payload.stopsCount !== undefined) {
+        parts.push(`Stops: ${item.payload.stopsCount ?? 'cleared'}`);
+      }
       return {
-        title: 'Set Start Odometer',
-        subtitle: `Start odo ${item.payload.startOdometer}`,
+        title:
+          item.payload.startOdometer !== undefined &&
+          item.payload.stopsDelta === undefined &&
+          item.payload.stopsCount === undefined
+            ? 'Set Start Odometer'
+            : 'Update Live Shift',
+        subtitle: parts.join(' · ') || 'Live shift update',
       };
+    }
     case 'cancel_shift':
       return {
         title: 'Live Shift Discard',

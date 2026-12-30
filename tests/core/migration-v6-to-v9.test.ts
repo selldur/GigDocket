@@ -240,15 +240,16 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
       const maxVer = opened.db
         .prepare('SELECT MAX(version) AS version FROM schema_migrations')
         .get() as { version: number };
-      expect(maxVer.version).toBe(9);
+      expect(maxVer.version).toBe(10);
 
       const quickCheck = opened.db.prepare('PRAGMA quick_check;').get() as Record<string, unknown>;
       expect(Object.values(quickCheck)[0]).toBe('ok');
       expect(captureSnapshot(opened.db)).toEqual(before);
 
-      // Legacy v6 active shift preserved & v7 deferred-odometer flow works.
+      // Legacy v6 active shift preserved & v7/v10 deferred-odometer + stopsDelta flow works.
       const legacyActive = getActiveShift(opened.db, ADMIN_ID);
       expect(legacyActive?.startOdometer).toBe(10200);
+      expect(legacyActive?.stopsCount).toBeNull();
       expect(legacyActive?.vehicleId).toBeNull();
 
       const deferredActive = startActiveShift(opened.db, MEMBER_ID, {
@@ -256,10 +257,15 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
         notes: 'Started without odometer',
       });
       expect(deferredActive.startOdometer).toBeNull();
+      expect(deferredActive.stopsCount).toBeNull();
       const updatedActive = updateActiveShiftStartOdometer(opened.db, MEMBER_ID, {
         startOdometer: 50000,
       });
       expect(updatedActive?.startOdometer).toBe(50000);
+      const incrementedActive = updateActiveShiftStartOdometer(opened.db, MEMBER_ID, {
+        stopsDelta: 1,
+      });
+      expect(incrementedActive?.stopsCount).toBe(1);
 
       // Legacy v6 shifts carry v8/v9 defaults cleanly.
       const legacyShifts = listShifts(opened.db, ADMIN_ID);
@@ -333,14 +339,14 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
       const maxVer = reopened.db
         .prepare('SELECT MAX(version) AS version FROM schema_migrations')
         .get() as { version: number };
-      expect(maxVer.version).toBe(9);
+      expect(maxVer.version).toBe(10);
       expect(captureSnapshot(reopened.db)).toEqual(countsBeforeReopen);
     } finally {
       closeDatabase(reopened.db);
     }
 
     expect(collectDbDiagnosticsHealth({ dbPath })).toMatchObject({
-      schemaVersion: 9,
+      schemaVersion: 10,
       quickCheck: 'ok',
       corruptFileCount: 0,
     });
