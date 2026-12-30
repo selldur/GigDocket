@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api/client.js';
 import type { ActiveShift, TabKey, ToastPayload, Vehicle } from './api/types.js';
 import { AccountSheet } from './components/AccountSheet.js';
@@ -11,7 +11,10 @@ import { OfflineSyncBar } from './components/OfflineSyncBar.js';
 import { ShiftsTab } from './components/ShiftsTab.js';
 import { TodayTab } from './components/TodayTab.js';
 import { useAppSession } from './hooks/useAppSession.js';
+import { useIsDesktop } from './hooks/useIsDesktop.js';
 import { useOfflineSync } from './hooks/useOfflineSync.js';
+
+const DesktopShell = lazy(() => import('./desktop/DesktopShell.js'));
 import { useToast } from './hooks/useToast.js';
 import { clearUserDrafts } from './utils/draftCheckpoint.js';
 import { clearCachedPreferences } from './utils/goalPreferences.js';
@@ -46,6 +49,7 @@ export function App() {
     checkSession,
   } = useAppSession();
 
+  const isDesktop = useIsDesktop();
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [activeShift, setActiveShift] = useState<ActiveShift | null>(null);
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -320,6 +324,80 @@ export function App() {
     user.id,
   );
 
+  const sharedOverlays = (
+    <>
+      <DiagnosticsSheet
+        open={diagOpen}
+        isOnline={isOnline}
+        offlineQueueCount={offlineQueue.length}
+        onClose={() => setDiagOpen(false)}
+      />
+
+      <AccountSheet
+        open={accountOpen}
+        user={user}
+        activeSessionCount={activeSessionCount}
+        offlineQueueCount={offlineQueue.length}
+        vehicles={vehicles}
+        onVehiclesChanged={refreshVehicles}
+        onClose={() => setAccountOpen(false)}
+        onToast={showToast}
+        onSignedOutAll={() => {
+          void clearLocalUserState().then(() => {
+            showToast('Signed out of all devices.');
+          });
+        }}
+      />
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          <span>{toast.message}</span>
+          {toast.actionLabel && toast.onAction && (
+            <button
+              type="button"
+              className="toast-action"
+              onClick={() => {
+                toast.onAction?.();
+                dismissToast();
+              }}
+            >
+              {toast.actionLabel}
+            </button>
+          )}
+        </div>
+      )}
+    </>
+  );
+
+  if (isDesktop) {
+    return (
+      <>
+        <Suspense fallback={<main className="auth-wrap"><div className="state-box"><p className="muted">Loading Desktop…</p></div></main>}>
+          <DesktopShell
+            userId={user.id}
+            refreshToken={refreshToken}
+            activeShift={effectiveActiveShift}
+            isOnline={isOnline}
+            offlineQueue={offlineQueue}
+            syncing={syncing}
+            syncAuthExpired={syncAuthExpired}
+            confirmLogout={confirmLogout}
+            onActiveShiftChange={updateActiveShift}
+            onChanged={handleDataChanged}
+            onSyncNow={() => void runSync()}
+            onRetryItem={(id) => void runSync(id)}
+            onDiscardItem={(id) => void handleDiscardQueueItem(id)}
+            onReauthenticate={() => { setUser(null); setSyncAuthExpired(false); void checkSession(); }}
+            onOpenAccount={() => setAccountOpen(true)}
+            onOpenDiagnostics={() => setDiagOpen(true)}
+            onLogout={() => void handleLogout()}
+          />
+        </Suspense>
+        {sharedOverlays}
+      </>
+    );
+  }
+
   return (
     <div className="app-shell">
       <header className="top-bar">
@@ -412,47 +490,7 @@ export function App() {
       </main>
 
       <FloatingTabBar activeTab={activeTab} onSelectTab={setActiveTab} />
-
-      <DiagnosticsSheet
-        open={diagOpen}
-        isOnline={isOnline}
-        offlineQueueCount={offlineQueue.length}
-        onClose={() => setDiagOpen(false)}
-      />
-
-      <AccountSheet
-        open={accountOpen}
-        user={user}
-        activeSessionCount={activeSessionCount}
-        offlineQueueCount={offlineQueue.length}
-        vehicles={vehicles}
-        onVehiclesChanged={refreshVehicles}
-        onClose={() => setAccountOpen(false)}
-        onToast={showToast}
-        onSignedOutAll={() => {
-          void clearLocalUserState().then(() => {
-            showToast('Signed out of all devices.');
-          });
-        }}
-      />
-
-      {toast && (
-        <div className="toast" role="status" aria-live="polite">
-          <span>{toast.message}</span>
-          {toast.actionLabel && toast.onAction && (
-            <button
-              type="button"
-              className="toast-action"
-              onClick={() => {
-                toast.onAction?.();
-                dismissToast();
-              }}
-            >
-              {toast.actionLabel}
-            </button>
-          )}
-        </div>
-      )}
+      {sharedOverlays}
     </div>
   );
 }

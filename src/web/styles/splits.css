@@ -1,0 +1,65 @@
+.split-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.split-editor-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.split-toggle-btn {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 4px 8px;
+  font-size: 13px;
+}
+
+.split-remove-btn {
+  min-height: 28px;
+  padding: 2px 6px;
+  font-size: 12px;
+}
+
+.split-leg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  border: var(--hairline-width) solid var(--hairline);
+}
+
+.split-leg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.split-total-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 8px 10px;
+  border-radius: var(--radius-control);
+  background: var(--positive-soft);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.split-total-bar .positive {
+  color: var(--positive-text);
+}

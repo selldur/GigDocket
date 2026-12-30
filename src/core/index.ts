@@ -6,6 +6,7 @@ export * from './summary.js';
 export * from './fuel.js';
 export * from './goals.js';
 export * from './insights.js';
+export * from './desktopInsights.js';
 export * from './diagnostics/scrub.js';
 export * from './diagnostics/logger.js';
 export * from './diagnostics/crashLog.js';

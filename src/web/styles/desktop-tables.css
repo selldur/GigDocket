@@ -1,0 +1,192 @@
+/* Desktop Command Center — sortable tables, inline edit, lightbox & shortcuts. */
+
+.desk-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.desk-toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 240px;
+  flex-wrap: wrap;
+}
+
+.desk-bulk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background: var(--accent-soft);
+  border: var(--hairline-width) solid var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  flex-wrap: wrap;
+}
+
+.desk-table-wrap {
+  background: var(--surface);
+  border: var(--hairline-width) solid var(--hairline);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  overflow: auto;
+  max-height: calc(100dvh - 250px);
+}
+
+.desk-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.desk-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-align: left;
+  padding: 10px;
+  border-bottom: var(--hairline-width) solid var(--hairline);
+  white-space: nowrap;
+}
+
+.desk-table th.desk-num { text-align: right; }
+
+.desk-table th button {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.desk-table td {
+  padding: 9px 10px;
+  border-bottom: var(--hairline-width) solid var(--hairline);
+  vertical-align: middle;
+}
+
+.desk-table tr:last-child td { border-bottom: none; }
+.desk-table tr.selected td { background: var(--accent-soft); }
+.desk-table tr.focused td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+.desk-table tr:hover td { background: rgba(128, 128, 128, 0.06); }
+
+.desk-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-notes-cell { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); }
+
+.desk-inline-input {
+  width: 100%;
+  min-width: 66px;
+  min-height: 30px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: var(--surface);
+  font-size: 13px;
+}
+
+.desk-row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.desk-mini-btn {
+  min-height: 28px;
+  padding: 3px 8px;
+  font-size: 12px;
+  border-radius: 7px;
+}
+
+/* Receipt Lightbox & Shortcuts Modal */
+.lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(0, 0, 0, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.lightbox-panel {
+  width: min(1040px, 100%);
+  max-height: calc(100dvh - 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(290px, 0.9fr);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  border: var(--hairline-width) solid var(--hairline);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+
+.lightbox-image-pane {
+  background: #0d0d0f;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  min-height: 360px;
+  overflow: auto;
+}
+
+.lightbox-image-pane img {
+  max-width: 100%;
+  max-height: calc(100dvh - 150px);
+  object-fit: contain;
+  border-radius: 8px;
+}
+
+.lightbox-meta-pane {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+}
+
+.shortcuts-modal {
+  width: min(480px, 100%);
+  background: var(--surface);
+  border-radius: var(--radius-card);
+  border: var(--hairline-width) solid var(--hairline);
+  box-shadow: var(--shadow-float);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shortcuts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: var(--hairline-width) solid var(--hairline);
+  font-size: 13px;
+}
+
+.shortcuts-row:last-child { border-bottom: none; }

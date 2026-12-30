@@ -5,6 +5,17 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-30
+
+### Added
+- **Lazy-Loaded Desktop Command Center (`>= 960px`):** Added a responsive, code-split `DesktopShell` (`42.04 kB` JS / `8.00 kB` CSS chunk) inside the existing PWA so mobile (`< 960px`) loads zero desktop code. Features a persistent Left Sidebar (`Summary`, `Shifts`, `Expenses`, `Analytics`), live active-shift card with `+1 Stop`, and quick links to Account, Diagnostics, Shortcuts (`?`), and Sign out.
+- **Wide Metrics Review (`src/core/desktopInsights.ts`):** Added zero-dependency `computeBestTimeSlots()` (`7 × 5` weekday × daypart `$/hr` heatmap flagging low-sample `< 2` shift slots) and `computeVehicleCostComparison()` (comparing actual vehicle expenses `/mi` against IRS Standard Mileage with adjustable rate synced via `localStorage`).
+- **Sortable Data Management Tables, Inline Quick-Edit & Bulk Actions:** Added full-width `DesktopShiftsView` and `DesktopExpensesView` with sortable columns, search/filter controls, inline row quick-edit (`Enter` save / `Esc` cancel), multi-select bulk delete (with inline confirmation), and RFC-4180 formula-safe CSV export (`csvExport.ts`).
+- **Side-by-Side Receipt Lightbox & Keyboard Shortcuts:** Added split-pane `ReceiptLightbox` (zoomable receipt image on left, editable expense details on right, `←`/`→` prev/next nav, `Esc` close) plus keyboard shortcuts (`1–4`, `/`, `j`/`k`/`↑`/`↓`, `Space`, `Enter`, `r`, `?`, `Ctrl/Cmd+Shift+L`).
+
+### Changed
+- **CSS Modularization:** Split `src/web/styles/forms.css` (`508 → 262` LOC) into `forms.css`, `filters.css` (`184` LOC), and `splits.css` (`65` LOC), keeping every source and stylesheet file under the `500` LOC ceiling.
+
 ## [1.1.0] - 2026-12-30
 
 ### Added

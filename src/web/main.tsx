@@ -6,6 +6,8 @@ import './styles/base.css';
 import './styles/nav-pill.css';
 import './styles/sheets.css';
 import './styles/forms.css';
+import './styles/filters.css';
+import './styles/splits.css';
 import './styles/cards.css';
 import './styles/charts.css';
 

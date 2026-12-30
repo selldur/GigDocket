@@ -1,0 +1,203 @@
+/* Lazy-loaded Desktop Command Center (>= 960px) — shell, sidebar & analytics. */
+
+.desk-shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.desk-sidebar {
+  position: sticky;
+  top: 0;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px 14px 16px;
+  background: var(--surface);
+  border-right: var(--hairline-width) solid var(--hairline);
+  overflow-y: auto;
+}
+
+.desk-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.desk-brand img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: block;
+}
+
+.desk-brand-tag {
+  margin-left: auto;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.desk-nav { display: flex; flex-direction: column; gap: 4px; }
+
+.desk-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.desk-nav-btn:hover { background: var(--surface-2); color: var(--text); }
+.desk-nav-btn.active { background: var(--accent-soft); color: var(--accent-text); }
+.desk-nav-btn.danger { color: var(--danger-text); }
+.desk-nav-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.desk-nav-kbd {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 5px;
+  border: var(--hairline-width) solid var(--hairline);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.desk-live-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-control);
+  background: var(--positive-soft);
+  border: var(--hairline-width) solid var(--hairline);
+}
+
+.desk-live-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--positive-text);
+}
+
+.desk-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--positive); }
+.desk-live-meta { font-size: 13px; font-weight: 600; color: var(--text); }
+.desk-live-actions { display: flex; gap: 6px; }
+.desk-live-actions button { flex: 1; min-height: 32px; padding: 4px 8px; font-size: 12px; }
+
+.desk-sidebar-footer {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 12px;
+  border-top: var(--hairline-width) solid var(--hairline);
+}
+
+.desk-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 20px 28px 36px;
+  gap: 18px;
+}
+
+.desk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.desk-title { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -0.025em; }
+.desk-subtitle { margin: 2px 0 0; font-size: 13px; color: var(--text-muted); }
+.desk-header-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+.desk-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.desk-2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+
+.desk-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.desk-card-title { margin: 0; font-size: 15px; font-weight: 700; }
+.desk-card-note { margin: 2px 0 0; font-size: 12px; color: var(--text-muted); }
+
+/* Best Days/Hours $/hr heatmap */
+.heatmap-wrap { overflow-x: auto; }
+.heatmap-grid { display: grid; grid-template-columns: 44px repeat(5, minmax(76px, 1fr)); gap: 6px; align-items: stretch; }
+.heatmap-col-head { text-align: center; font-size: 11px; font-weight: 700; color: var(--text-muted); padding-bottom: 2px; }
+.heatmap-col-sub { display: block; font-weight: 500; font-size: 10px; }
+.heatmap-row-label { display: flex; align-items: center; font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+.heatmap-cell {
+  min-height: 44px;
+  padding: 5px 6px;
+  border-radius: 8px;
+  border: var(--hairline-width) solid var(--hairline);
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  text-align: center;
+}
+
+.heatmap-cell.has-data { border-color: transparent; }
+.heatmap-cell.low-sample { opacity: 0.72; border-style: dashed; border-color: var(--hairline); }
+.heatmap-rate { font-size: 12px; font-weight: 700; }
+.heatmap-count { font-size: 10px; color: var(--text-muted); }
+
+/* Vehicle Cost vs IRS bars */
+.cost-compare-rows { display: flex; flex-direction: column; gap: 12px; }
+.cost-bar-track { height: 10px; border-radius: var(--radius-pill); background: var(--surface-2); overflow: hidden; margin-top: 4px; }
+.cost-bar-fill { height: 100%; border-radius: var(--radius-pill); background: var(--accent-fill); }
+.cost-bar-fill.actual { background: var(--warning); }
+
+.cost-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--positive-soft);
+  color: var(--positive-text);
+}
+
+@media (max-width: 1180px) {
+  .desk-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desk-2col { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desk-nav-btn { transition: none; }
+}
