@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { api } from './api/client.js';
-import type { ActiveShift, TabKey, ToastPayload, Vehicle } from './api/types.js';
+import type { ActiveShift, TabKey, ToastPayload } from './api/types.js';
 import { AccountSheet } from './components/AccountSheet.js';
 import { AuthScreen } from './components/AuthScreen.js';
 import { DiagnosticsSheet } from './components/DiagnosticsSheet.js';
@@ -11,8 +11,10 @@ import { OfflineSyncBar } from './components/OfflineSyncBar.js';
 import { ShiftsTab } from './components/ShiftsTab.js';
 import { TodayTab } from './components/TodayTab.js';
 import { useAppSession } from './hooks/useAppSession.js';
+import { useDiagnosticsAlert } from './hooks/useDiagnosticsAlert.js';
 import { useIsDesktop } from './hooks/useIsDesktop.js';
 import { useOfflineSync } from './hooks/useOfflineSync.js';
+import { useUserCatalog } from './hooks/useUserCatalog.js';
 
 const DesktopShell = lazy(() => import('./desktop/DesktopShell.js'));
 import { useToast } from './hooks/useToast.js';
@@ -52,13 +54,21 @@ export function App() {
   const isDesktop = useIsDesktop();
   const [activeTab, setActiveTab] = useState<TabKey>('today');
   const [activeShift, setActiveShift] = useState<ActiveShift | null>(null);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [refreshToken, setRefreshToken] = useState(0);
+  const {
+    vehicles,
+    platforms,
+    maintenanceEvents,
+    maintenanceStatuses,
+    currentOdometers,
+    refreshVehicles,
+    refreshPlatforms,
+  } = useUserCatalog(user, refreshToken);
   const [diagOpen, setDiagOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const logoutTimerRef = useRef<number | null>(null);
-  const diagAlertCheckedForRef = useRef<string | null>(null);
+  const openDiagnostics = useCallback(() => setDiagOpen(true), []);
 
   const updateActiveShift = useCallback(
     (nextShift: ActiveShift | null) => {
@@ -78,15 +88,6 @@ export function App() {
       // Tab-level loaders surface connectivity errors; keep current cached state.
     }
   }, [updateActiveShift]);
-
-  const refreshVehicles = useCallback(async () => {
-    try {
-      const res = await api.listVehicles();
-      setVehicles(res.vehicles);
-    } catch {
-      // Keep prior vehicles state when offline or unreachable.
-    }
-  }, []);
 
   const handleSynced = useCallback(() => {
     setRefreshToken((n) => n + 1);
@@ -110,11 +111,16 @@ export function App() {
     onSynced: handleSynced,
   });
 
+  useDiagnosticsAlert({
+    user,
+    isOnline,
+    showToast,
+    onOpenDiagnostics: openDiagnostics,
+  });
+
   useEffect(() => {
     if (!user) {
       setActiveShift(null);
-      setVehicles([]);
-      diagAlertCheckedForRef.current = null;
       return;
     }
     const cached = loadCachedActiveShift(user.id);
@@ -122,40 +128,7 @@ export function App() {
       setActiveShift((prev) => prev ?? cached);
     }
     void refreshActiveShift();
-    void refreshVehicles();
-  }, [user, refreshToken, refreshActiveShift, refreshVehicles]);
-
-  useEffect(() => {
-    if (!user || !isOnline || diagAlertCheckedForRef.current === user.id) {
-      return;
-    }
-    diagAlertCheckedForRef.current = user.id;
-    let cancelled = false;
-    void api
-      .getDiagnostics()
-      .then((snapshot) => {
-        if (cancelled) return;
-        if (snapshot.dbStatus === 'recovered') {
-          showToast({
-            message: 'Database recovered from a corrupt file on startup.',
-            actionLabel: 'Diagnostics',
-            onAction: () => setDiagOpen(true),
-          });
-        } else if (snapshot.lastCrashLog) {
-          showToast({
-            message: 'A recent crash entry was recorded in diagnostics.',
-            actionLabel: 'Diagnostics',
-            onAction: () => setDiagOpen(true),
-          });
-        }
-      })
-      .catch(() => {
-        // Never disrupt boot if diagnostics check fails offline.
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, isOnline, showToast]);
+  }, [user, refreshToken, refreshActiveShift]);
 
   useEffect(() => {
     return registerServiceWorker((applyUpdate) => {
@@ -176,19 +149,6 @@ export function App() {
     document.addEventListener('visibilitychange', onVisibilityChange);
     return () =>
       document.removeEventListener('visibilitychange', onVisibilityChange);
-  }, [user]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'l') {
-        if (user) {
-          e.preventDefault();
-          setDiagOpen(true);
-        }
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
   }, [user]);
 
   useEffect(() => {
@@ -339,7 +299,9 @@ export function App() {
         activeSessionCount={activeSessionCount}
         offlineQueueCount={offlineQueue.length}
         vehicles={vehicles}
+        platforms={platforms}
         onVehiclesChanged={refreshVehicles}
+        onPlatformsChanged={refreshPlatforms}
         onClose={() => setAccountOpen(false)}
         onToast={showToast}
         onSignedOutAll={() => {
@@ -377,6 +339,10 @@ export function App() {
             userId={user.id}
             refreshToken={refreshToken}
             activeShift={effectiveActiveShift}
+            vehicles={vehicles}
+            maintenanceEvents={maintenanceEvents}
+            maintenanceStatuses={maintenanceStatuses}
+            currentOdometers={currentOdometers}
             isOnline={isOnline}
             offlineQueue={offlineQueue}
             syncing={syncing}
@@ -468,6 +434,7 @@ export function App() {
             refreshToken={refreshToken}
             activeShift={effectiveActiveShift}
             vehicles={vehicles}
+            platforms={platforms}
             offlineQueue={offlineQueue}
             onActiveShiftChange={updateActiveShift}
             onChanged={handleDataChanged}
@@ -481,6 +448,9 @@ export function App() {
             refreshToken={refreshToken}
             activeShift={effectiveActiveShift}
             vehicles={vehicles}
+            maintenanceEvents={maintenanceEvents}
+            maintenanceStatuses={maintenanceStatuses}
+            currentOdometers={currentOdometers}
             onGoToShifts={() => setActiveTab('shifts')}
             onChanged={handleDataChanged}
             onQueuedOffline={handleQueuedOffline}

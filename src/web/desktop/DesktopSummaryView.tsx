@@ -1,13 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client.js';
 import type {
+  CurrentOdometersSummary,
+  MaintenanceEvent,
+  MaintenanceStatus,
   PeriodSummary,
   UpdatePreferencesInput,
   UserPreferences,
+  Vehicle,
 } from '../api/types.js';
 import { EarningsGoalBar } from '../components/EarningsGoalBar.js';
 import { FuelEfficiencyCard } from '../components/FuelEfficiencyCard.js';
 import { LoadErrorBox } from '../components/LoadErrorBox.js';
+import { MaintenanceCard } from '../components/MaintenanceCard.js';
 import { MonthlyTrendsCard } from '../components/MonthlyTrendsCard.js';
 import { PlatformBreakdownCard } from '../components/PlatformBreakdownCard.js';
 import { TodaySecondaryTools } from '../components/TodaySecondaryTools.js';
@@ -25,6 +30,10 @@ interface DesktopSummaryViewProps {
   readonly period: PeriodKey;
   readonly dateParams: { readonly from?: string; readonly to?: string };
   readonly refreshToken: number;
+  readonly vehicles: readonly Vehicle[];
+  readonly maintenanceEvents: readonly MaintenanceEvent[];
+  readonly maintenanceStatuses: readonly MaintenanceStatus[];
+  readonly currentOdometers: CurrentOdometersSummary;
   readonly irsEnabled: boolean;
   readonly irsRateCents: number;
   readonly onToggleIrs: (enabled: boolean) => void;
@@ -39,6 +48,10 @@ export function DesktopSummaryView({
   period,
   dateParams,
   refreshToken,
+  vehicles,
+  maintenanceEvents,
+  maintenanceStatuses,
+  currentOdometers,
   irsEnabled,
   irsRateCents,
   onToggleIrs,
@@ -151,6 +164,14 @@ export function DesktopSummaryView({
         <PlatformBreakdownCard platforms={summary.platforms} />
         <FuelEfficiencyCard fuel={summary.fuel} />
       </div>
+
+      <MaintenanceCard
+        events={maintenanceEvents}
+        statuses={maintenanceStatuses}
+        vehicles={vehicles}
+        currentOdometers={currentOdometers}
+        onChanged={onShowToast}
+      />
 
       <div className="desk-2col">
         <MonthlyTrendsCard refreshToken={refreshToken} onOpenDiagnostics={onOpenDiagnostics} />

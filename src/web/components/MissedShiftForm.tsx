@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { NewShiftPayload, Vehicle } from '../api/types.js';
+import type { GigPlatform, NewShiftPayload, Vehicle } from '../api/types.js';
 import {
   clearDraft,
   loadDraft,
@@ -47,6 +47,7 @@ interface ShiftMissedDraft {
 interface MissedShiftFormProps {
   readonly userId: string;
   readonly vehicles: readonly Vehicle[];
+  readonly platforms: readonly GigPlatform[];
   readonly onSaved: () => void;
   readonly onChanged: (message: string) => void;
   readonly onQueuedOffline: (message: string) => Promise<void>;
@@ -56,6 +57,7 @@ interface MissedShiftFormProps {
 export function MissedShiftForm({
   userId,
   vehicles,
+  platforms,
   onSaved,
   onChanged,
   onQueuedOffline,
@@ -265,6 +267,7 @@ export function MissedShiftForm({
           gross={gross}
           tips={tips}
           splitRows={splitRows}
+          platforms={platforms}
           onPlatformChange={(v) => { setHasUserEdited(true); setPlatform(v); }}
           onGrossChange={(v) => { setHasUserEdited(true); setGross(v); }}
           onTipsChange={(v) => { setHasUserEdited(true); setTips(v); }}

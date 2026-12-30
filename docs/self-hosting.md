@@ -6,7 +6,7 @@ GigDocket runs as a single hardened, non-root container backed by one SQLite dat
 
 Multi-arch images are published to GitHub Container Registry for **`linux/amd64`** and **`linux/arm64`** (Raspberry Pi, ARM VPS, and Apple Silicon Linux VMs):
 
-- **Pinned release:** `ghcr.io/selldur/gigdocket:1.2.0`
+- **Pinned release:** `ghcr.io/selldur/gigdocket:1.3.0`
 - **Floating latest:** `ghcr.io/selldur/gigdocket:latest`
 
 ### Pull Pre-Built Image (Recommended)
@@ -24,7 +24,7 @@ Use this minimal `compose.yaml` (or edit the repo's `compose.yaml` to swap `buil
 ```yaml
 services:
   gigdocket:
-    image: ghcr.io/selldur/gigdocket:1.2.0
+    image: ghcr.io/selldur/gigdocket:1.3.0
     restart: unless-stopped
     env_file: .env
     ports:

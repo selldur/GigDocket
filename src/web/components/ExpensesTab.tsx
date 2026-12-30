@@ -3,10 +3,13 @@ import { computeFuelEconomy } from '../../core/fuel.js';
 import { api, ApiError } from '../api/client.js';
 import type {
   ActiveShift,
+  CurrentOdometersSummary,
   EditTarget,
   Expense,
   ExpenseCategory,
   FuelFillupInterval,
+  MaintenanceEvent,
+  MaintenanceStatus,
   ToastPayload,
   Vehicle,
 } from '../api/types.js';
@@ -16,6 +19,7 @@ import { EditEntrySheet } from './EditEntrySheet.js';
 import { ExpenseHistoryList } from './ExpenseHistoryList.js';
 import { ExpenseLogForm } from './ExpenseLogForm.js';
 import { LiveShiftPill } from './LiveShiftPill.js';
+import { MaintenanceCard } from './MaintenanceCard.js';
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 250;
@@ -25,6 +29,9 @@ interface ExpensesTabProps {
   readonly refreshToken: number;
   readonly activeShift: ActiveShift | null;
   readonly vehicles: readonly Vehicle[];
+  readonly maintenanceEvents: readonly MaintenanceEvent[];
+  readonly maintenanceStatuses: readonly MaintenanceStatus[];
+  readonly currentOdometers: CurrentOdometersSummary;
   readonly onGoToShifts: () => void;
   readonly onChanged: (payload: string | ToastPayload) => void;
   readonly onQueuedOffline: (message: string) => Promise<void>;
@@ -37,6 +44,9 @@ export function ExpensesTab({
   refreshToken,
   activeShift,
   vehicles,
+  maintenanceEvents,
+  maintenanceStatuses,
+  currentOdometers,
   onGoToShifts,
   onChanged,
   onQueuedOffline,
@@ -221,6 +231,14 @@ export function ExpensesTab({
           onChanged(message);
         }}
         onQueuedOffline={onQueuedOffline}
+      />
+
+      <MaintenanceCard
+        events={maintenanceEvents}
+        statuses={maintenanceStatuses}
+        vehicles={vehicles}
+        currentOdometers={currentOdometers}
+        onChanged={(message) => onChanged(message)}
       />
 
       <ExpenseHistoryList

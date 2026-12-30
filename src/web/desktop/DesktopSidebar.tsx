@@ -16,6 +16,7 @@ interface DesktopSidebarProps {
   readonly activeView: DesktopNavKey;
   readonly onSelectView: (view: DesktopNavKey) => void;
   readonly activeShift: ActiveShift | null;
+  readonly maintenanceAttentionCount?: number;
   readonly stopBusy: boolean;
   readonly confirmLogout: boolean;
   readonly onAddStop: () => void;
@@ -31,6 +32,7 @@ export function DesktopSidebar({
   activeView,
   onSelectView,
   activeShift,
+  maintenanceAttentionCount = 0,
   stopBusy,
   confirmLogout,
   onAddStop,
@@ -80,6 +82,14 @@ export function DesktopSidebar({
           >
             {item.icon}
             <span>{item.label}</span>
+            {item.key === 'summary' && maintenanceAttentionCount > 0 && (
+              <span
+                className="desk-nav-badge tabular"
+                title={`${maintenanceAttentionCount} maintenance reminder(s) due`}
+              >
+                {maintenanceAttentionCount}
+              </span>
+            )}
             <span className="desk-nav-kbd">{item.kbd}</span>
           </button>
         ))}

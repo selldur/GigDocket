@@ -5,6 +5,18 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-30
+
+### Added
+- **Custom Gig Platforms (SQLite `v11`):** Added `gig_platforms` (`user_id`, `LOWER(name)` unique index, `sort_order`, `archived_at`) with lazy transactional starter seeding (`Uber`, `DoorDash`, `Instacart`, `Spark`, `Amazon Flex`, `Lyft`), Cookie+CSRF and verified-Bearer REST routes (`/api/platforms`, `/api/platforms/reorder`, `/api/platforms/:id`), `PlatformsSection` in Account settings (add, inline rename, ↑/↓ reorder, archive/restore, remove), and ordered quick-select chip wiring across `ShiftSplitsEditor`, `LiveShiftCard`, and `MissedShiftForm`. Renaming, archiving, or deleting a platform preserves all historical `shifts` and `shift_splits` labels.
+- **Maintenance Events & Odometer Reminders (SQLite `v11`):** Added `maintenance_events` (optional `vehicle_id` with `ON DELETE SET NULL`, odometer/month intervals, last service baseline, notes, `archived_at`), zero-dep reminder engine (`src/core/maintenance.ts`) computing `overdue` / `due_soon` / `ok` / `unconfigured` statuses from derived per-vehicle odometers (`shifts`, `active_shifts`, `expenses`), Cookie+Bearer routes (`/api/maintenance`, `/api/maintenance/:id/complete`), starter presets (`Oil Change`, `Tire Rotation`, `Brake Inspection`, `Air Filter`, `Wiper Blades`), `MaintenanceCard` + `MaintenanceSheet` with color-blind safe badges and 1-tap `Mark Done`, archived linked-vehicle dropdown preservation, and Desktop Sidebar attention badge.
+
+### Changed
+- **Modular App Shell:** Extracted `useUserCatalog.ts` and `useDiagnosticsAlert.ts` hooks from `src/web/App.tsx` (`496 → 466` LOC) and added `src/web/api/catalogClient.ts`, keeping every source and stylesheet file under the `500` LOC ceiling.
+
+### Fixed
+- **Strict Calendar Date Validation:** Added a UTC calendar round-trip check on maintenance `ISO_DATE_SCHEMA` (rejecting impossible dates like `2026-02-31` with `400 VALIDATION_ERROR`) and wrapped `createMaintenanceEvent` inside a SQLite transaction.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

@@ -1,0 +1,140 @@
+/* Custom Gigs & Maintenance Reminders — semantic Light/OLED Dark tokens */
+
+.maint-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.maint-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.maint-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: var(--hairline-width) solid var(--hairline);
+  flex-wrap: wrap;
+}
+
+.maint-row:first-child {
+  border-top: none;
+  padding-top: 4px;
+}
+
+.maint-row-main {
+  min-width: 180px;
+  flex: 1;
+}
+
+.maint-row-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.maint-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.maint-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 1.4;
+  white-space: nowrap;
+  border: var(--hairline-width) solid transparent;
+}
+
+.maint-badge.overdue {
+  color: var(--danger-text);
+  background: var(--danger-soft);
+  border-color: var(--danger);
+}
+
+.maint-badge.due-soon {
+  color: var(--warning-text);
+  background: var(--warning-soft);
+  border-color: var(--warning);
+}
+
+.maint-badge.ok {
+  color: var(--positive-text);
+  background: var(--positive-soft);
+  border-color: var(--positive);
+}
+
+.maint-badge.unconfigured {
+  color: var(--text-muted);
+  background: var(--surface-2);
+  border-color: var(--hairline);
+}
+
+.maint-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.plat-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-top: var(--hairline-width) solid var(--hairline);
+  flex-wrap: wrap;
+}
+
+.plat-row:first-of-type {
+  border-top: none;
+}
+
+.plat-row.archived {
+  opacity: 0.72;
+}
+
+.plat-rename-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 180px;
+}
+
+.plat-rename-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+.desk-nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  font-size: 0.7rem;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-on-accent);
+  background: var(--danger);
+}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ActiveShift, ToastPayload, Vehicle } from '../api/types.js';
+import type { ActiveShift, GigPlatform, ToastPayload, Vehicle } from '../api/types.js';
 import type { OfflineQueueItem } from '../utils/offlineQueue.js';
 import { LiveShiftCard } from './LiveShiftCard.js';
 import { MissedShiftForm } from './MissedShiftForm.js';
@@ -12,6 +12,7 @@ interface ShiftsTabProps {
   readonly refreshToken: number;
   readonly activeShift: ActiveShift | null;
   readonly vehicles: readonly Vehicle[];
+  readonly platforms: readonly GigPlatform[];
   readonly offlineQueue: readonly OfflineQueueItem[];
   readonly onActiveShiftChange: (shift: ActiveShift | null) => void;
   readonly onChanged: (payload: string | ToastPayload) => void;
@@ -25,6 +26,7 @@ export function ShiftsTab({
   refreshToken,
   activeShift,
   vehicles,
+  platforms,
   offlineQueue,
   onActiveShiftChange,
   onChanged,
@@ -60,6 +62,7 @@ export function ShiftsTab({
           userId={userId}
           activeShift={activeShift}
           vehicles={vehicles}
+          platforms={platforms}
           offlineQueue={offlineQueue}
           onActiveShiftChange={onActiveShiftChange}
           onShiftEnded={() => setHistoryReloadKey((n) => n + 1)}
@@ -70,6 +73,7 @@ export function ShiftsTab({
         <MissedShiftForm
           userId={userId}
           vehicles={vehicles}
+          platforms={platforms}
           onSaved={() => setHistoryReloadKey((n) => n + 1)}
           onChanged={onChanged}
           onQueuedOffline={onQueuedOffline}

@@ -1,8 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react';
 import { api, ApiError } from '../api/client.js';
 import type {
+  GigPlatform,
+  NewGigPlatformInput,
   NewVehicleInput,
   PublicUser,
+  UpdateGigPlatformInput,
   UpdateVehicleInput,
   Vehicle,
 } from '../api/types.js';
@@ -10,6 +13,7 @@ import { AdminBackupSection } from './AdminBackupSection.js';
 import { AdminInvitesSection } from './AdminInvitesSection.js';
 import { BottomSheet } from './BottomSheet.js';
 import { CloseIcon } from './Icons.js';
+import { PlatformsSection } from './PlatformsSection.js';
 import { VehiclesSection } from './VehiclesSection.js';
 
 const MIN_PASSWORD_LENGTH = 12;
@@ -20,7 +24,9 @@ interface AccountSheetProps {
   readonly activeSessionCount: number;
   readonly offlineQueueCount: number;
   readonly vehicles: readonly Vehicle[];
+  readonly platforms: readonly GigPlatform[];
   readonly onVehiclesChanged: () => Promise<void>;
+  readonly onPlatformsChanged: () => Promise<void>;
   readonly onClose: () => void;
   readonly onToast: (message: string) => void;
   readonly onSignedOutAll: () => void;
@@ -36,7 +42,9 @@ export function AccountSheet({
   activeSessionCount,
   offlineQueueCount,
   vehicles,
+  platforms,
   onVehiclesChanged,
+  onPlatformsChanged,
   onClose,
   onToast,
   onSignedOutAll,
@@ -259,6 +267,27 @@ export function AccountSheet({
         onDelete={async (vehicleId: string) => {
           await api.deleteVehicle(vehicleId);
           await onVehiclesChanged();
+        }}
+        onToast={onToast}
+      />
+
+      <PlatformsSection
+        platforms={platforms}
+        onCreate={async (input: NewGigPlatformInput) => {
+          await api.createPlatform(input);
+          await onPlatformsChanged();
+        }}
+        onUpdate={async (id: string, input: UpdateGigPlatformInput) => {
+          await api.updatePlatform(id, input);
+          await onPlatformsChanged();
+        }}
+        onReorder={async (orderedIds: readonly string[]) => {
+          await api.reorderPlatforms({ orderedIds });
+          await onPlatformsChanged();
+        }}
+        onDelete={async (id: string) => {
+          await api.deletePlatform(id);
+          await onPlatformsChanged();
         }}
         onToast={onToast}
       />

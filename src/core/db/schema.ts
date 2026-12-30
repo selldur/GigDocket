@@ -240,6 +240,46 @@ const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 11,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS gig_platforms (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          sort_order INTEGER NOT NULL DEFAULT 0,
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_gig_platforms_user_name
+          ON gig_platforms(user_id, LOWER(name));
+
+        CREATE INDEX IF NOT EXISTS idx_gig_platforms_user_order
+          ON gig_platforms(user_id, archived_at, sort_order ASC, created_at ASC);
+
+        CREATE TABLE IF NOT EXISTS maintenance_events (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          vehicle_id TEXT REFERENCES vehicles(id) ON DELETE SET NULL,
+          name TEXT NOT NULL,
+          odometer_interval REAL CHECK(odometer_interval IS NULL OR odometer_interval > 0),
+          month_interval INTEGER CHECK(month_interval IS NULL OR month_interval > 0),
+          last_service_odometer REAL CHECK(last_service_odometer IS NULL OR last_service_odometer >= 0),
+          last_service_date TEXT,
+          notes TEXT NOT NULL DEFAULT '',
+          archived_at TEXT,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_maintenance_events_user
+          ON maintenance_events(user_id, archived_at, vehicle_id, created_at ASC);
+      `);
+    },
+  },
 ];
 
 /**

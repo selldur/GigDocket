@@ -54,7 +54,7 @@ describe('SQLite migrations & corrupt DB recovery', () => {
       const versionRow = result.db
         .prepare('SELECT MAX(version) AS v FROM schema_migrations')
         .get() as { v: number } | undefined;
-      expect(versionRow?.v).toBe(10);
+      expect(versionRow?.v).toBe(11);
 
       const tables = result.db
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
@@ -116,7 +116,7 @@ describe('SQLite migrations & corrupt DB recovery', () => {
       const versionRow = result.db
         .prepare('SELECT MAX(version) AS v FROM schema_migrations')
         .get() as { v: number } | undefined;
-      expect(versionRow?.v).toBe(10);
+      expect(versionRow?.v).toBe(11);
     } finally {
       closeDatabase(result.db);
     }

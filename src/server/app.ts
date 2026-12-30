@@ -12,6 +12,8 @@ import { createDiagRoutes } from './routes/diag.js';
 import { createExpensesRoutes } from './routes/expenses.js';
 import { createExportRoutes } from './routes/export.js';
 import { createInsightsRoutes } from './routes/insights.js';
+import { createMaintenanceRoutes } from './routes/maintenance.js';
+import { createPlatformsRoutes } from './routes/platforms.js';
 import { createPreferencesRoutes } from './routes/preferences.js';
 import { createReceiptRoutes } from './routes/receipts.js';
 import { createShiftsRoutes } from './routes/shifts.js';
@@ -70,6 +72,8 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
   app.route('/api/auth', createAuthRoutes(deps));
   app.route('/api', createAdminBackupRoutes(deps));
   app.route('/api', createVehiclesRoutes(deps));
+  app.route('/api', createPlatformsRoutes(deps));
+  app.route('/api', createMaintenanceRoutes(deps));
   app.route('/api', createExportRoutes(deps));
   app.route('/api', createInsightsRoutes(deps));
   app.route('/api', createReceiptRoutes(deps));

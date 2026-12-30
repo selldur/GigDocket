@@ -10,6 +10,7 @@ import './styles/filters.css';
 import './styles/splits.css';
 import './styles/cards.css';
 import './styles/charts.css';
+import './styles/maintenance.css';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {

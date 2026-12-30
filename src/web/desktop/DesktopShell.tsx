@@ -1,6 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { countDueMaintenance } from '../../core/maintenance.js';
 import { api, ApiError } from '../api/client.js';
-import type { ActiveShift, ToastPayload } from '../api/types.js';
+import type {
+  ActiveShift,
+  CurrentOdometersSummary,
+  MaintenanceEvent,
+  MaintenanceStatus,
+  ToastPayload,
+  Vehicle,
+} from '../api/types.js';
 import type { OfflineQueueItem } from '../utils/offlineQueue.js';
 import { OfflineSyncBar } from '../components/OfflineSyncBar.js';
 import {
@@ -43,6 +51,10 @@ interface DesktopShellProps {
   readonly userId: string;
   readonly refreshToken: number;
   readonly activeShift: ActiveShift | null;
+  readonly vehicles: readonly Vehicle[];
+  readonly maintenanceEvents: readonly MaintenanceEvent[];
+  readonly maintenanceStatuses: readonly MaintenanceStatus[];
+  readonly currentOdometers: CurrentOdometersSummary;
   readonly isOnline: boolean;
   readonly offlineQueue: readonly OfflineQueueItem[];
   readonly syncing: boolean;
@@ -64,6 +76,10 @@ export default function DesktopShell({
   userId,
   refreshToken,
   activeShift,
+  vehicles,
+  maintenanceEvents,
+  maintenanceStatuses,
+  currentOdometers,
   isOnline,
   offlineQueue,
   syncing,
@@ -144,6 +160,10 @@ export default function DesktopShell({
   };
 
   const meta = VIEW_TITLES[view];
+  const maintenanceAttentionCount = useMemo(
+    () => countDueMaintenance(maintenanceStatuses).attentionCount,
+    [maintenanceStatuses],
+  );
 
   return (
     <div className="desk-shell">
@@ -151,6 +171,7 @@ export default function DesktopShell({
         activeView={view}
         onSelectView={setView}
         activeShift={activeShift}
+        maintenanceAttentionCount={maintenanceAttentionCount}
         stopBusy={stopBusy}
         confirmLogout={confirmLogout}
         onAddStop={() => void handleAddStop()}
@@ -200,6 +221,10 @@ export default function DesktopShell({
             period={period}
             dateParams={dateParams}
             refreshToken={refreshToken}
+            vehicles={vehicles}
+            maintenanceEvents={maintenanceEvents}
+            maintenanceStatuses={maintenanceStatuses}
+            currentOdometers={currentOdometers}
             irsEnabled={irsEnabled}
             irsRateCents={irsRateCents}
             onToggleIrs={handleToggleIrs}

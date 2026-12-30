@@ -1,3 +1,4 @@
+import { createCatalogApi } from './catalogClient.js';
 import type {
   ActiveShift,
   AuthStatus,
@@ -291,6 +292,8 @@ export const api = {
     downloadBinary('/api/admin/backup', 'gigdocket-backup.db'),
 
   getDiagnostics: () => requestJson<DiagnosticsSnapshot>('/diag'),
+
+  ...createCatalogApi(requestJson),
 };
 
 async function requestJson<T>(

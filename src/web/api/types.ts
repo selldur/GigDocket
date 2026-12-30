@@ -41,6 +41,29 @@ export type {
   UpdateVehicleInput,
   Vehicle,
 } from '../../core/vehicleTypes.js';
+export type {
+  GigPlatform,
+  NewGigPlatformInput,
+  ReorderGigPlatformsInput,
+  UpdateGigPlatformInput,
+} from '../../core/platformTypes.js';
+export type {
+  CompleteMaintenanceInput,
+  CurrentOdometersSummary,
+  MaintenanceEvent,
+  MaintenancePreset,
+  MaintenanceStatus,
+  MaintenanceUrgency,
+  NewMaintenanceEventInput,
+  UpdateMaintenanceEventInput,
+} from '../../core/maintenanceTypes.js';
+
+/** Response returned by GET /api/maintenance. */
+export interface MaintenanceListResponse {
+  readonly events: import('../../core/maintenanceTypes.js').MaintenanceEvent[];
+  readonly statuses: import('../../core/maintenanceTypes.js').MaintenanceStatus[];
+  readonly currentOdometers: import('../../core/maintenanceTypes.js').CurrentOdometersSummary;
+}
 
 /** Response returned by GET /api/auth/status. */
 export interface AuthStatus {

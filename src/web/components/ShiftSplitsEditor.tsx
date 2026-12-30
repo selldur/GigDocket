@@ -1,4 +1,4 @@
-import type { ShiftSplitInput } from '../api/types.js';
+import type { GigPlatform, ShiftSplitInput } from '../api/types.js';
 import { formatCents, parseDollarsToCents } from '../utils/format.js';
 
 /** Quick-select gig platform chips shared by live, missed, and edit shift forms. */
@@ -41,6 +41,7 @@ interface ShiftSplitsEditorProps {
   readonly tips: string;
   readonly splitRows: readonly SplitLegDraft[];
   readonly showQuickChips?: boolean;
+  readonly platforms?: readonly GigPlatform[];
   readonly onPlatformChange: (value: string) => void;
   readonly onGrossChange: (value: string) => void;
   readonly onTipsChange: (value: string) => void;
@@ -124,16 +125,28 @@ export function ShiftSplitsEditor({
   tips,
   splitRows,
   showQuickChips = true,
+  platforms,
   onPlatformChange,
   onGrossChange,
   onTipsChange,
   onSplitRowsChange,
 }: ShiftSplitsEditorProps) {
   const isSplitting = splitRows.length >= 2;
+  const activeChips =
+    platforms && platforms.some((p) => p.archivedAt === null)
+      ? platforms
+          .filter((p) => p.archivedAt === null)
+          .map((p) => ({ label: p.name === 'Amazon Flex' ? 'Flex' : p.name, value: p.name }))
+      : PLATFORM_CHIPS;
 
   function enableSplitMode() {
-    const firstPlatform = platform.trim() || 'Uber';
-    const secondDefault = firstPlatform.toLowerCase() === 'doordash' ? 'Uber' : 'DoorDash';
+    const firstDefault = activeChips[0]?.value ?? 'Uber';
+    const firstPlatform = platform.trim() || firstDefault;
+    const secondCandidate = activeChips.find(
+      (c) => c.value.toLowerCase() !== firstPlatform.toLowerCase(),
+    )?.value;
+    const secondDefault =
+      secondCandidate ?? (firstPlatform.toLowerCase() === 'doordash' ? 'Uber' : 'DoorDash');
     onSplitRowsChange([
       { platform: firstPlatform, gross, tips },
       { platform: secondDefault, gross: '', tips: '' },
@@ -184,7 +197,7 @@ export function ShiftSplitsEditor({
           <label htmlFor={`${idPrefix}-platform`}>Platform</label>
           {showQuickChips && (
             <div className="chip-row" role="group" aria-label="Quick platforms">
-              {PLATFORM_CHIPS.map((chip) => (
+              {activeChips.map((chip) => (
                 <button
                   key={chip.value}
                   type="button"

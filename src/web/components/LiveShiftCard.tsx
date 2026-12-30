@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client.js';
-import type { ActiveShift, ToastPayload, Vehicle } from '../api/types.js';
+import type { ActiveShift, GigPlatform, ToastPayload, Vehicle } from '../api/types.js';
 import { clearDraft, loadDraft, saveDraft, type DraftCheckpoint } from '../utils/draftCheckpoint.js';
 import { formatElapsed, formatLocalTime, formatMiles, localDateFromIsoTimestamp, parseStopsInput, todayIsoDate } from '../utils/format.js';
 import {
@@ -38,6 +38,7 @@ interface LiveShiftCardProps {
   readonly userId: string;
   readonly activeShift: ActiveShift | null;
   readonly vehicles: readonly Vehicle[];
+  readonly platforms: readonly GigPlatform[];
   readonly offlineQueue: readonly OfflineQueueItem[];
   readonly onActiveShiftChange: (shift: ActiveShift | null) => void;
   readonly onShiftEnded: () => void;
@@ -50,6 +51,7 @@ export function LiveShiftCard({
   userId,
   activeShift,
   vehicles,
+  platforms,
   offlineQueue,
   onActiveShiftChange,
   onShiftEnded,
@@ -449,6 +451,7 @@ export function LiveShiftCard({
           gross={gross}
           tips={tips}
           splitRows={splitRows}
+          platforms={platforms}
           onPlatformChange={(v) => { setHasUserEdited(true); setPlatform(v); }}
           onGrossChange={(v) => { setHasUserEdited(true); setGross(v); }}
           onTipsChange={(v) => { setHasUserEdited(true); setTips(v); }}
