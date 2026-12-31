@@ -11,6 +11,7 @@ import { createAuthRoutes } from './routes/auth.js';
 import { createDiagRoutes } from './routes/diag.js';
 import { createExpensesRoutes } from './routes/expenses.js';
 import { createExportRoutes } from './routes/export.js';
+import { createImportRoutes } from './routes/import.js';
 import { createInsightsRoutes } from './routes/insights.js';
 import { createMaintenanceRoutes } from './routes/maintenance.js';
 import { createPlatformsRoutes } from './routes/platforms.js';
@@ -61,7 +62,8 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
   app.use('/api/*', async (c, next) => {
     if (
       c.req.method.toUpperCase() === 'POST' &&
-      /^\/api\/expenses\/[^/]+\/receipt$/.test(c.req.path)
+      (/^\/api\/expenses\/[^/]+\/receipt$/.test(c.req.path) ||
+        /^\/api\/import\/parse$/.test(c.req.path))
     ) {
       await next();
       return;
@@ -75,6 +77,7 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
   app.route('/api', createPlatformsRoutes(deps));
   app.route('/api', createMaintenanceRoutes(deps));
   app.route('/api', createExportRoutes(deps));
+  app.route('/api', createImportRoutes(deps));
   app.route('/api', createInsightsRoutes(deps));
   app.route('/api', createReceiptRoutes(deps));
   app.route('/api', createPreferencesRoutes(deps));

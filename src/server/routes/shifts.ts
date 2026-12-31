@@ -26,10 +26,6 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
   routes.use('/shifts/*', requireAuth);
 
   routes.get('/shifts', (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const query = parseShiftHistoryQuery(
       c.req.query('from'),
       c.req.query('to'),
@@ -48,10 +44,6 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.post('/shifts', async (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const body = await parseJsonBody(c, newShiftSchema, 'Invalid shift payload');
     if (!body.ok) return body.response;
 
@@ -178,10 +170,6 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.patch('/shifts/:id', async (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const body = await parseJsonBody(c, newShiftSchema, 'Invalid shift payload');
     if (!body.ok) return body.response;
 
@@ -200,10 +188,6 @@ export function createShiftsRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.delete('/shifts/:id', (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const deleted = deleteShift(deps.db, session.user.id, c.req.param('id'));
     if (!deleted) {
       return c.json({ error: 'NOT_FOUND', message: 'Shift not found' }, 404);

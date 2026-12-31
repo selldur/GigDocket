@@ -21,10 +21,6 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
   routes.use('/expenses/*', requireAuth);
 
   routes.get('/expenses', (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const query = parseExpenseHistoryQuery(
       c.req.query('from'),
       c.req.query('to'),
@@ -56,10 +52,6 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.post('/expenses', async (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const body = await parseJsonBody(c, newExpenseSchema, 'Invalid expense payload');
     if (!body.ok) return body.response;
 
@@ -75,10 +67,6 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.patch('/expenses/:id', async (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const body = await parseJsonBody(c, newExpenseSchema, 'Invalid expense payload');
     if (!body.ok) return body.response;
 
@@ -102,10 +90,6 @@ export function createExpensesRoutes(deps: ServerDependencies): Hono<AppEnv> {
   });
 
   routes.delete('/expenses/:id', async (c) => {
-    const session = c.get('session');
-    if (!session) {
-      return c.json({ error: 'UNAUTHORIZED', message: 'Authentication required' }, 401);
-    }
     const { deleted, storageKey } = deleteExpenseWithReceipt(
       deps.db,
       session.user.id,
