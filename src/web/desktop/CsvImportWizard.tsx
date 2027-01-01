@@ -7,6 +7,7 @@ import type {
   ImportPreviewResult,
 } from '../api/importTypes.js';
 import { CloseIcon } from '../components/Icons.js';
+import { ImportHistoryPanel } from './ImportHistoryPanel.js';
 
 const FOCUSABLE_SELECTOR =
   'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]):not([hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -77,7 +78,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ imported: number; duplicates: number; errors: number } | null>(null);
+  const [result, setResult] = useState<{ batchId: string | null; imported: number; duplicates: number; errors: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -227,8 +228,8 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
     if (!text) return;
     setBusy(true); setError(''); setResult(null);
     try {
-      const res = await api.commitImport({ text, mapping, entityType });
-      setResult({ imported: res.importedCount, duplicates: res.duplicateCount, errors: res.errorCount });
+      const res = await api.commitImport({ text, mapping, entityType, fileName: file?.name });
+      setResult({ batchId: res.batchId, imported: res.importedCount, duplicates: res.duplicateCount, errors: res.errorCount });
       setStep(4);
     } catch (err) {
       if (err instanceof ApiError && err.status === 400) {
@@ -302,6 +303,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
               </button>
             )}
             {busy && <p className="desk-card-note">Reading file…</p>}
+            <ImportHistoryPanel entityType={entityType} onUndoComplete={onImported} />
           </div>
         )}
 
@@ -404,6 +406,9 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
             <p className="desk-card-note">
               {result.imported} imported · {result.duplicates} duplicate{result.duplicates === 1 ? '' : 's'} skipped · {result.errors} row{result.errors === 1 ? '' : 's'} with errors skipped.
             </p>
+            {result.batchId && (
+              <ImportHistoryPanel entityType={entityType} onUndoComplete={onImported} />
+            )}
             <div className="import-actions">
               <button type="button" className="btn-primary" onClick={() => { onImported(); onClose(); }}>Done</button>
             </div>

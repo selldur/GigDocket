@@ -125,19 +125,20 @@ function startServer(): void {
 
   const dbResult = openDatabase(config.dbPath, logger);
   const dbStatus = dbResult.recoveredFromCorrupt ? 'recovered' : 'ok';
-  const auth = createAuthService(dbResult.db, {
+  let liveDb = dbResult.db;
+  let liveAuth = createAuthService(liveDb, {
     bootstrapToken: config.inviteBootstrapToken,
     logger,
   });
 
-  const prunedOnStart = auth.pruneExpiredSessions();
+  const prunedOnStart = liveAuth.pruneExpiredSessions();
   if (prunedOnStart > 0) {
     logger.info('auth', `Pruned ${prunedOnStart} expired session(s) at startup`);
   }
 
   const pruneTimer = setInterval(() => {
     try {
-      auth.pruneExpiredSessions();
+      liveAuth.pruneExpiredSessions();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       logger.warn('auth', `Periodic session prune failed: ${msg}`);
@@ -152,13 +153,16 @@ function startServer(): void {
 
   const app = createApp({
     config,
-    db: dbResult.db,
-    auth,
+    db: liveDb,
+    auth: liveAuth,
     logger,
     dbStatus,
     startedAtMs: Date.now(),
     staticDir,
     receiptRoot: resolveReceiptRoot(config.dbPath),
+    onDatabaseRestored: (newDb) => {
+      liveDb = newDb;
+    },
     readLastCrashLog: () =>
       readLastCrashLogSync(
         resolveCrashLogPath(config.dbPath),
@@ -195,7 +199,7 @@ function startServer(): void {
         server.closeAllConnections();
       }
       try {
-        closeDatabase(dbResult.db);
+        closeDatabase(liveDb);
       } catch {
         // Best-effort DB close before forced exit.
       }
@@ -206,7 +210,7 @@ function startServer(): void {
     server.close(() => {
       clearTimeout(forceTimer);
       try {
-        closeDatabase(dbResult.db);
+        closeDatabase(liveDb);
       } catch {
         // Best-effort DB close on clean exit.
       }
@@ -231,7 +235,7 @@ function startServer(): void {
       hostnames: originHostnames.length > 0 ? originHostnames : undefined,
     });
     try {
-      closeDatabase(dbResult.db);
+      closeDatabase(liveDb);
     } catch {
       // Best-effort DB close before crash exit.
     }
@@ -246,7 +250,7 @@ function startServer(): void {
       hostnames: originHostnames.length > 0 ? originHostnames : undefined,
     });
     try {
-      closeDatabase(dbResult.db);
+      closeDatabase(liveDb);
     } catch {
       // Best-effort DB close before crash exit.
     }

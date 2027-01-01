@@ -186,4 +186,88 @@ describe('CSV import API', () => {
       closeDatabase(db);
     }
   });
+
+  it('records a batch on commit, lists it, and undoes exactly its rows', async () => {
+    const { app, db } = createTestServer();
+    try {
+      const cookie = await bootstrapAndCookie(app);
+      const commit = await app.request('/api/import/commit', {
+        method: 'POST',
+        ...authed(cookie, { text: SHIFT_CSV, mapping: SHIFT_MAPPING, entityType: 'shift', fileName: 'uber.csv' }),
+      });
+      const commitBody = (await commit.json()) as { batchId: string | null; importedCount: number };
+      expect(commitBody.importedCount).toBe(2);
+      expect(commitBody.batchId).not.toBeNull();
+
+      const batches = await app.request('/api/import/batches?type=shift', { ...authed(cookie) });
+      const batchList = (await batches.json()) as { batches: Array<{ id: string; fileName: string | null; importedCount: number }> };
+      expect(batchList.batches).toHaveLength(1);
+      expect(batchList.batches[0]).toMatchObject({ id: commitBody.batchId, fileName: 'uber.csv', importedCount: 2 });
+
+      const undo = await app.request(`/api/import/batches/${commitBody.batchId}/undo`, {
+        method: 'POST', ...authed(cookie, {}),
+      });
+      expect(undo.status).toBe(200);
+      expect((await undo.json()) as { deletedCount: number }).toMatchObject({ deletedCount: 2 });
+      expect(db.prepare('SELECT COUNT(*) AS n FROM shifts').get() as { n: number }).toEqual({ n: 0 });
+
+      const secondUndo = await app.request(`/api/import/batches/${commitBody.batchId}/undo`, {
+        method: 'POST', ...authed(cookie, {}),
+      });
+      expect(secondUndo.status).toBe(404);
+
+      const emptyBatches = await app.request('/api/import/batches?type=shift', { ...authed(cookie) });
+      expect(((await emptyBatches.json()) as { batches: unknown[] }).batches).toEqual([]);
+    } finally {
+      closeDatabase(db);
+    }
+  });
+
+  it('scopes import batches and undo strictly to the owning user', async () => {
+    const { app, db } = createTestServer();
+    try {
+      const cookie = await bootstrapAndCookie(app);
+      const commit = await app.request('/api/import/commit', {
+        method: 'POST',
+        ...authed(cookie, { text: SHIFT_CSV, mapping: SHIFT_MAPPING, entityType: 'shift' }),
+      });
+      const { batchId } = (await commit.json()) as { batchId: string | null };
+      expect(batchId).not.toBeNull();
+
+      // Register a second user through an admin invite.
+      const inviteRes = await app.request('/api/auth/invites', {
+        method: 'POST', ...authed(cookie),
+      });
+      expect(inviteRes.status).toBe(201);
+      const { invite } = (await inviteRes.json()) as { invite: { token: string } };
+      const register = await app.request('/api/auth/register', {
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: 'member1',
+          password: 'correct-horse-battery-staple',
+          inviteToken: invite.token,
+        }),
+      });
+      expect(register.status).toBe(201);
+      const login = await app.request('/api/auth/login', {
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: 'member1', password: 'correct-horse-battery-staple' }),
+      });
+      expect(login.status).toBe(200);
+      const memberCookie = cookieFromResponse(login);
+
+      const memberList = await app.request('/api/import/batches?type=shift', { ...authed(memberCookie) });
+      expect(((await memberList.json()) as { batches: unknown[] }).batches).toEqual([]);
+
+      const foreignUndo = await app.request(`/api/import/batches/${batchId}/undo`, {
+        method: 'POST', ...authed(memberCookie, {}),
+      });
+      expect(foreignUndo.status).toBe(404);
+      expect(db.prepare('SELECT COUNT(*) AS n FROM shifts').get() as { n: number }).toEqual({ n: 2 });
+    } finally {
+      closeDatabase(db);
+    }
+  });
 });

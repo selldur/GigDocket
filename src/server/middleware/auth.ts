@@ -17,16 +17,20 @@ export function extractBearerToken(c: Context<AppEnv>): string | null {
  * Attaches the verified `AuthenticatedSession` and `authMethod` to Hono context.
  * Strict single-auth rule: if an `Authorization` header is present, only Bearer
  * verification runs (never falling back to a browser session cookie).
+ * Accepts an AuthService or a getter so a backup restore can rebind the live
+ * data layer without rebuilding the app.
  */
 export function sessionMiddleware(
-  auth: AuthService,
+  auth: AuthService | (() => AuthService),
   options?: { readonly readOnly?: boolean },
 ): MiddlewareHandler<AppEnv> {
+  const resolveAuth = (): AuthService =>
+    typeof auth === 'function' ? (auth as () => AuthService)() : auth;
   return async (c, next) => {
     const hasAuthHeader = c.req.header('authorization') !== undefined;
     if (hasAuthHeader) {
       const bearerToken = extractBearerToken(c);
-      const verified = bearerToken ? auth.verifySession(bearerToken, options) : null;
+      const verified = bearerToken ? resolveAuth().verifySession(bearerToken, options) : null;
       c.set('session', verified);
       c.set('authMethod', verified ? 'bearer' : null);
       await next();
@@ -34,7 +38,7 @@ export function sessionMiddleware(
     }
 
     const cookieToken = getCookie(c, SESSION_COOKIE_NAME);
-    const verified = cookieToken ? auth.verifySession(cookieToken, options) : null;
+    const verified = cookieToken ? resolveAuth().verifySession(cookieToken, options) : null;
     c.set('session', verified);
     c.set('authMethod', verified ? 'cookie' : null);
     await next();

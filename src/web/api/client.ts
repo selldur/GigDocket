@@ -1,3 +1,4 @@
+import { createBackupImportApi } from './backupImportClient.js';
 import { createCatalogApi } from './catalogClient.js';
 import type {
   ActiveShift,
@@ -317,6 +318,7 @@ export const api = {
     text: string;
     mapping: import('./importTypes.js').ColumnMapping;
     entityType: import('./importTypes.js').ImportEntityType;
+    fileName?: string;
   }) =>
     requestJson<import('./importTypes.js').ImportCommitResult>('/api/import/commit', {
       method: 'POST',
@@ -347,6 +349,7 @@ export const api = {
   getDiagnostics: () => requestJson<DiagnosticsSnapshot>('/diag'),
 
   ...createCatalogApi(requestJson),
+  ...createBackupImportApi({ requestJson, parseApiResponse }),
 };
 
 async function requestJson<T>(

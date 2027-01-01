@@ -52,7 +52,7 @@ describe('SQLite v11 to v12 forward migration', () => {
       const verRow = db
         .prepare('SELECT MAX(version) AS version FROM schema_migrations')
         .get() as { version: number };
-      expect(verRow.version).toBe(12);
+      expect(verRow.version).toBe(13);
 
       const shift = db
         .prepare('SELECT platform, gross_cents FROM shifts WHERE id = ?')

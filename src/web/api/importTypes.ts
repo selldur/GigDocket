@@ -28,6 +28,7 @@ export interface ImportPreviewResult {
 }
 
 export interface ImportCommitResult {
+  readonly batchId: string | null;
   readonly importedCount: number;
   readonly duplicateCount: number;
   readonly errorCount: number;

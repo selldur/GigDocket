@@ -9,6 +9,7 @@ const OPTIONAL_BODY_PATHS = new Set([
   '/api/auth/invites',
 ]);
 const RECEIPT_UPLOAD_PATH_PATTERN = /^\/api\/expenses\/[^/]+\/receipt$/;
+const BACKUP_RESTORE_INSPECT_PATH = '/api/admin/backup/restore/inspect';
 
 /**
  * Enforces strict Origin/CSRF validation against `APP_ORIGIN` on all
@@ -54,7 +55,8 @@ export function csrfOriginMiddleware(
       (method === 'POST' || method === 'PUT' || method === 'PATCH') &&
       c.req.path.startsWith('/api/') &&
       !OPTIONAL_BODY_PATHS.has(c.req.path) &&
-      !(method === 'POST' && RECEIPT_UPLOAD_PATH_PATTERN.test(c.req.path))
+      !(method === 'POST' && RECEIPT_UPLOAD_PATH_PATTERN.test(c.req.path)) &&
+      !(method === 'POST' && c.req.path === BACKUP_RESTORE_INSPECT_PATH)
     ) {
       const contentType = c.req.header('content-type') ?? '';
       if (!contentType.toLowerCase().includes('application/json')) {
