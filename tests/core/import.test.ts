@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { openDatabase } from '../../src/core/index.js';
 import {
   detectColumnMapping,
+  detectDelimiter,
   normalizeDate,
   parseCsv,
   parseMoneyToCents,
   validateCsvStructure,
 } from '../../src/core/import/csv.js';
 import { commitImport, mapRows, previewImport } from '../../src/core/import/importEngine.js';
+import { buildExpensesCsv, buildShiftsCsv } from '../../src/web/desktop/csvExport.js';
+import type { Expense, Shift } from '../../src/web/api/types.js';
 
 const SHIFT_CSV = [
   'Trip date,App,Start,End,Pay,Tips,Stops,Notes',
@@ -33,6 +36,29 @@ describe('CSV parsing', () => {
     expect(parsed.rows).toHaveLength(2);
     expect(parsed.rows[0]?.values).toEqual(['Doe, Jane', 'said "hi"\r\nthen left']);
     expect(parsed.rows[1]?.values).toEqual(['Plain', 'ok']);
+  });
+
+  it('strips a UTF-8 BOM so the first header detects as Date', () => {
+    const parsed = parseCsv('\uFEFFDate,Platform,Pay\n2026-12-10,Uber,110.00\n');
+    expect(parsed.headers).toEqual(['Date', 'Platform', 'Pay']);
+    expect(detectColumnMapping(parsed.headers, 'shift')).toEqual({
+      date: 'Date', platform: 'Platform', gross: 'Pay',
+    });
+  });
+
+  it('detects semicolon and tab delimiters from the header row', () => {
+    expect(detectDelimiter('Date;Platform;Pay')).toBe(';');
+    expect(detectDelimiter('Date\tPlatform\tPay')).toBe('\t');
+    expect(detectDelimiter('Date,Platform,Pay')).toBe(',');
+    expect(detectDelimiter('Date')).toBe(',');
+
+    const semicolon = parseCsv('Date;Platform;Pay\n2026-12-10;Uber;"110,00"\n');
+    expect(semicolon.headers).toEqual(['Date', 'Platform', 'Pay']);
+    expect(semicolon.rows[0]?.values).toEqual(['2026-12-10', 'Uber', '110,00']);
+
+    const tabbed = parseCsv('Date\tPlatform\tPay\n2026-12-10\tUber\t110.00\n');
+    expect(tabbed.headers).toEqual(['Date', 'Platform', 'Pay']);
+    expect(tabbed.rows[0]?.values).toEqual(['2026-12-10', 'Uber', '110.00']);
   });
 
   it('rejects files without headers or data rows', () => {
@@ -71,6 +97,64 @@ describe('column auto-detection', () => {
   it('detects expense headers including bare Amount', () => {
     expect(detectColumnMapping(['Transaction Date', 'Category', 'Amount', 'Merchant'], 'expense')).toEqual({
       date: 'Transaction Date', category: 'Category', amount: 'Amount', store: 'Merchant',
+    });
+  });
+
+  it('detects money-header currency suffixes while keeping headers verbatim', () => {
+    expect(detectColumnMapping(['Date', 'Platform', 'Gross ($)', 'Tips ($)'], 'shift')).toEqual({
+      date: 'Date', platform: 'Platform', gross: 'Gross ($)', tips: 'Tips ($)',
+    });
+    expect(detectColumnMapping(['Date', 'Category', 'Amount ($)'], 'expense')).toEqual({
+      date: 'Date', category: 'Category', amount: 'Amount ($)',
+    });
+    // `Total ($)` must not steal the gross mapping when `Gross ($)` is present.
+    expect(detectColumnMapping(['Date', 'Platform', 'Gross ($)', 'Total ($)', 'Tips ($)'], 'shift')).toEqual({
+      date: 'Date', platform: 'Platform', gross: 'Gross ($)', tips: 'Tips ($)',
+    });
+  });
+});
+
+describe('GigDocket export round-trip', () => {
+  const shiftFixture: Shift = {
+    id: 'shift-1', userId: 'u1', shiftDate: '2026-12-10', platform: 'Uber',
+    startOdometer: 1000, endOdometer: 1080, grossCents: 11000, tipsCents: 2000,
+    stopsCount: 5, notes: 'evening', startedAt: null, endedAt: null,
+    durationMinutes: 240, createdAt: '2026-12-10T00:00:00.000Z', updatedAt: '2026-12-10T00:00:00.000Z',
+  };
+  const expenseFixture: Expense = {
+    id: 'expense-1', userId: 'u1', expenseDate: '2026-12-10', category: 'fuel',
+    amountCents: 4510, store: 'Shell', location: 'Chicago, IL', odometer: 1080,
+    fuelGallons: 12.4, isFullTank: true, notes: '', receipt: null,
+    createdAt: '2026-12-10T00:00:00.000Z', updatedAt: '2026-12-10T00:00:00.000Z',
+  };
+
+  it('auto-detects every required field of its own shifts export and maps rows cleanly', () => {
+    const parsed = parseCsv(buildShiftsCsv([shiftFixture]));
+    const mapping = detectColumnMapping(parsed.headers, 'shift');
+    expect(mapping).toMatchObject({
+      date: 'Date', platform: 'Platform', startOdometer: 'Start Odometer',
+      endOdometer: 'End Odometer', gross: 'Gross ($)', tips: 'Tips ($)', notes: 'Notes',
+    });
+    const [mapped] = mapRows(parsed.rows, parsed.headers, mapping, 'shift');
+    expect(mapped?.errors).toEqual([]);
+    expect(mapped?.input).toMatchObject({
+      shiftDate: '2026-12-10', platform: 'Uber', startOdometer: 1000,
+      endOdometer: 1080, grossCents: 11000, tipsCents: 2000, stopsCount: 5,
+    });
+  });
+
+  it('auto-detects every required field of its own expenses export and maps rows cleanly', () => {
+    const parsed = parseCsv(buildExpensesCsv([expenseFixture]));
+    const mapping = detectColumnMapping(parsed.headers, 'expense');
+    expect(mapping).toMatchObject({
+      date: 'Date', category: 'Category', amount: 'Amount ($)',
+      store: 'Store', location: 'Location', odometer: 'Odometer', fuelGallons: 'Gallons', isFullTank: 'Full Tank',
+    });
+    const [mapped] = mapRows(parsed.rows, parsed.headers, mapping, 'expense');
+    expect(mapped?.errors).toEqual([]);
+    expect(mapped?.input).toMatchObject({
+      expenseDate: '2026-12-10', category: 'fuel', amountCents: 4510, store: 'Shell',
+      odometer: 1080, fuelGallons: 12.4, isFullTank: true,
     });
   });
 });

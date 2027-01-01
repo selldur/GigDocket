@@ -8,6 +8,11 @@ import type {
 } from '../api/importTypes.js';
 import { CloseIcon } from '../components/Icons.js';
 
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]):not([hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
+
 const SHIFT_FIELDS: readonly { readonly key: string; readonly label: string; readonly required?: boolean }[] = [
   { key: 'date', label: 'Date', required: true },
   { key: 'platform', label: 'Platform', required: true },
@@ -75,14 +80,49 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
   const [result, setResult] = useState<{ imported: number; duplicates: number; errors: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const fields = entityType === 'shift' ? SHIFT_FIELDS : EXPENSE_FIELDS;
 
   useEffect(() => {
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    if (dialog) {
+      const firstFocusable = dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      (firstFocusable ?? dialog).focus();
+    }
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      if (e.key !== 'Tab' || !dialogRef.current) return;
+      const focusables = Array.from(
+        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+      );
+      if (focusables.length === 0) {
+        e.preventDefault();
+        dialogRef.current.focus();
+        return;
+      }
+      const first = focusables[0]!;
+      const last = focusables[focusables.length - 1]!;
+      const active = document.activeElement;
+      if (e.shiftKey) {
+        if (active === first || !dialogRef.current.contains(active)) {
+          e.preventDefault();
+          last.focus();
+        }
+      } else if (active === last || !dialogRef.current.contains(active)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      if (previousFocus && previousFocus.isConnected) previousFocus.focus();
+    };
   }, [onClose]);
 
   useEffect(() => {
@@ -98,6 +138,10 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
     if (!next) return;
     if (!/\.csv$/i.test(next.name)) {
       setError('Choose a .csv file to import.');
+      return;
+    }
+    if (next.size > MAX_IMPORT_BYTES) {
+      setError('That file is too large — imports are limited to 10 MB.');
       return;
     }
     setBusy(true);
@@ -201,7 +245,14 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
 
   return (
     <div className="lightbox-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="import-modal" role="dialog" aria-modal="true" aria-label={`Import ${entityType === 'shift' ? 'shifts' : 'expenses'}`}>
+      <div
+        ref={dialogRef}
+        className="import-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Import ${entityType === 'shift' ? 'shifts' : 'expenses'}`}
+        tabIndex={-1}
+      >
         <div className="import-head">
           <div>
             <h2 className="desk-card-title" style={{ fontSize: 17 }}>Import {entityType === 'shift' ? 'Shifts' : 'Expenses'} from CSV</h2>
@@ -233,7 +284,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
               ) : (
                 <>
                   <strong>Drop a .csv file here, or click to choose</strong>
-                  <span>Header row required · Uber, DoorDash, Instacart, bank and card exports</span>
+                  <span>Header row required · Max 10 MB · Uber, DoorDash, Instacart, bank and card exports</span>
                 </>
               )}
             </label>
