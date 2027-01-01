@@ -291,6 +291,59 @@ export const api = {
   downloadAdminBackup: () =>
     downloadBinary('/api/admin/backup', 'gigdocket-backup.db'),
 
+  parseImportCsv: (text: string) =>
+    requestJson<import('./importTypes.js').ImportParseResult>('/api/import/parse', {
+      method: 'POST',
+      body: { text },
+    }),
+
+  detectImportMapping: (headers: readonly string[], entityType: import('./importTypes.js').ImportEntityType) =>
+    requestJson<{ mapping: import('./importTypes.js').ColumnMapping }>('/api/import/detect', {
+      method: 'POST',
+      body: { headers, entityType },
+    }),
+
+  previewImport: (payload: {
+    text: string;
+    mapping: import('./importTypes.js').ColumnMapping;
+    entityType: import('./importTypes.js').ImportEntityType;
+  }) =>
+    requestJson<import('./importTypes.js').ImportPreviewResult>('/api/import/preview', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  commitImport: (payload: {
+    text: string;
+    mapping: import('./importTypes.js').ColumnMapping;
+    entityType: import('./importTypes.js').ImportEntityType;
+  }) =>
+    requestJson<import('./importTypes.js').ImportCommitResult>('/api/import/commit', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  listImportPresets: (entityType?: import('./importTypes.js').ImportEntityType) =>
+    requestJson<{ presets: import('./importTypes.js').ImportPreset[] }>(
+      `/api/import/presets${entityType ? `?type=${encodeURIComponent(entityType)}` : ''}`,
+    ),
+
+  saveImportPreset: (payload: {
+    name: string;
+    entityType: import('./importTypes.js').ImportEntityType;
+    columnMapping: import('./importTypes.js').ColumnMapping;
+  }) =>
+    requestJson<{ preset: import('./importTypes.js').ImportPreset }>('/api/import/presets', {
+      method: 'POST',
+      body: payload,
+    }),
+
+  deleteImportPreset: (id: string) =>
+    requestJson<{ deleted: boolean }>(
+      `/api/import/presets/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    ),
+
   getDiagnostics: () => requestJson<DiagnosticsSnapshot>('/diag'),
 
   ...createCatalogApi(requestJson),

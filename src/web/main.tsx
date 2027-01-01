@@ -11,6 +11,7 @@ import './styles/splits.css';
 import './styles/cards.css';
 import './styles/charts.css';
 import './styles/maintenance.css';
+import './styles/import.css';
 
 const rootEl = document.getElementById('root');
 if (rootEl) {

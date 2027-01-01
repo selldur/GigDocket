@@ -20,6 +20,7 @@ import { ExpenseHistoryList } from './ExpenseHistoryList.js';
 import { ExpenseLogForm } from './ExpenseLogForm.js';
 import { LiveShiftPill } from './LiveShiftPill.js';
 import { MaintenanceCard } from './MaintenanceCard.js';
+import { CsvImportMobileNotice } from '../mobile/CsvImportMobileNotice.js';
 
 const PAGE_SIZE = 25;
 const SEARCH_DEBOUNCE_MS = 250;
@@ -220,6 +221,8 @@ export function ExpensesTab({
       {activeShift && (
         <LiveShiftPill activeShift={activeShift} onEndShift={onGoToShifts} />
       )}
+
+      <CsvImportMobileNotice entityType="expense" />
 
       <ExpenseLogForm
         userId={userId}

@@ -52,17 +52,28 @@ export function openDatabase(
   }
 }
 
+/** Databases currently inside a `withTransaction` call, for re-entrant nesting. */
+const transactionDepth = new WeakMap<DatabaseSync, number>();
+
 /**
  * Executes `fn` inside an immediate SQLite write transaction, committing on success
- * or rolling back on error.
+ * or rolling back on error. Re-entrant: nested calls (e.g. a repo helper invoked
+ * inside a batch import) run within the outer transaction instead of issuing a
+ * nested `BEGIN IMMEDIATE`, which SQLite would reject.
  */
 export function withTransaction<T>(db: DatabaseSync, fn: () => T): T {
+  if ((transactionDepth.get(db) ?? 0) > 0) {
+    return fn();
+  }
   db.exec('BEGIN IMMEDIATE');
+  transactionDepth.set(db, 1);
   try {
     const result = fn();
     db.exec('COMMIT');
+    transactionDepth.delete(db);
     return result;
   } catch (err) {
+    transactionDepth.delete(db);
     try {
       db.exec('ROLLBACK');
     } catch {

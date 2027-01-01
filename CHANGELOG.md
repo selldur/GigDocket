@@ -5,6 +5,11 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-31
+
+### Added
+- **Universal CSV Import on Desktop + Saved Presets (SQLite `v12`):** Added `import_presets` (`user_id`, `entity_type`, JSON `column_mapping`, updated-at trigger), a single RFC-4180 parser with column auto-detection, a shared dry-run preview (validation errors, in-file and database duplicates), and atomic batch commit via one SQLite transaction for Shifts and Expenses. Desktop wizard (`Upload → Map → Preview → Commit`) in the `>= 960px` shell with saved-preset apply/save/delete, `POST /api/import/{parse,detect,preview,commit}` and preset CRUD routes (authenticated, JSON body-limit exempt for large files), plus a static desktop-recommended notice on mobile.
+
 ## [1.3.0] - 2026-12-30
 
 ### Added
