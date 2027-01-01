@@ -5,6 +5,11 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.1] - 2027-01-01
+
+### Fixed
+- **Import Hardening (zero schema changes):** Strip UTF-8 BOMs in the shared CSV normalization path so BOM-prefixed files detect their first header correctly; detect `,`, `;`, and tab delimiters from the header row; accept money-header currency suffixes (`Gross ($)`, `Tips ($)`, `Amount ($)`, `Total ($)`) so GigDocket's own CSV exports round-trip through the import wizard; trap focus inside the `aria-modal` import dialog with initial focus and focus restore; and enforce a server-side 10 MB import size cap with a clear `413` error (noted in the dropzone copy).
+
 ## [1.4.0] - 2026-12-31
 
 ### Added
