@@ -59,14 +59,31 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
       ),
   });
 
+  const importBodyLimit = bodyLimit({
+    maxSize: 10 * 1024 * 1024,
+    onError: (c) =>
+      c.json(
+        {
+          error: 'PAYLOAD_TOO_LARGE',
+          message: 'Import file is too large (10 MB maximum)',
+        },
+        413,
+      ),
+  });
+
   app.use('/api/*', async (c, next) => {
     if (
       c.req.method.toUpperCase() === 'POST' &&
-      (/^\/api\/expenses\/[^/]+\/receipt$/.test(c.req.path) ||
-        /^\/api\/import\/(?:parse|preview|commit)$/.test(c.req.path))
+      /^\/api\/expenses\/[^/]+\/receipt$/.test(c.req.path)
     ) {
       await next();
       return;
+    }
+    if (
+      c.req.method.toUpperCase() === 'POST' &&
+      /^\/api\/import\/(?:parse|preview|commit)$/.test(c.req.path)
+    ) {
+      return importBodyLimit(c, next);
     }
     return jsonBodyLimit(c, next);
   });

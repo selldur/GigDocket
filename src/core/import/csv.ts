@@ -74,12 +74,13 @@ const HEADER_CANDIDATES: ReadonlyArray<{
 export function parseCsv(text: string): ParsedCsv {
   const lines = splitCsvLines(text);
   if (lines.length === 0) return { headers: [], rows: [] };
-  const headers = parseCsvLine(lines[0] ?? '').map((h) => h.trim());
+  const delimiter = detectDelimiter(lines[0] ?? '');
+  const headers = parseCsvLine(lines[0] ?? '', delimiter).map((h) => h.trim());
   const rows: ParsedCsvRow[] = [];
   for (let i = 1; i < lines.length; i += 1) {
     const line = lines[i];
     if (!line || line.trim() === '') continue;
-    rows.push({ values: parseCsvLine(line) });
+    rows.push({ values: parseCsvLine(line, delimiter) });
   }
   return { headers, rows };
 }
@@ -89,8 +90,9 @@ export function splitCsvLines(text: string): string[] {
   const lines: string[] = [];
   let current = '';
   let inQuotes = false;
-  for (let i = 0; i < text.length; i += 1) {
-    const ch = text[i];
+  const source = stripUtf8Bom(text);
+  for (let i = 0; i < source.length; i += 1) {
+    const ch = source[i];
     if (ch === '"') {
       if (inQuotes && text[i + 1] === '"') {
         // Escaped quote: keep both characters verbatim so parseCsvLine
@@ -113,7 +115,7 @@ export function splitCsvLines(text: string): string[] {
 }
 
 /** Parse a single CSV line into values, respecting quoting. */
-export function parseCsvLine(line: string): string[] {
+export function parseCsvLine(line: string, delimiter: string = ','): string[] {
   const values: string[] = [];
   let current = '';
   let inQuotes = false;
@@ -132,7 +134,7 @@ export function parseCsvLine(line: string): string[] {
       }
     } else if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ',') {
+    } else if (ch === delimiter) {
       values.push(current);
       current = '';
     } else {
@@ -157,9 +159,10 @@ export function detectColumnMapping(
   const used = new Set<string>();
   for (const rawHeader of headers) {
     const header = rawHeader.trim();
+    const matchKey = stripMoneySuffix(header);
     for (const candidate of HEADER_CANDIDATES) {
       if (!allowed.has(candidate.label) || used.has(candidate.label)) continue;
-      if (candidate.patterns.some((p) => p.test(header))) {
+      if (candidate.patterns.some((p) => p.test(matchKey))) {
         mapping[candidate.label] = header;
         used.add(candidate.label);
         break;
@@ -233,6 +236,57 @@ export function validateCsvStructure(text: string): { ok: boolean; error?: strin
   } catch (err) {
     return { ok: false, error: `Failed to parse CSV: ${err instanceof Error ? err.message : String(err)}` };
   }
+}
+
+/**
+ * Strip a leading UTF-8 byte order mark (`\uFEFF`) so a BOM-prefixed
+ * first header is not mistaken for a distinct column name. Single
+ * normalization point shared by every parser entry point.
+ */
+function stripUtf8Bom(text: string): string {
+  return text.startsWith('\uFEFF') ? text.slice(1) : text;
+}
+
+/**
+ * Pick the CSV delimiter from the header row by counting unquoted
+ * occurrences of each candidate; `,` wins ties and is the default
+ * when the header carries no candidate delimiter.
+ */
+export function detectDelimiter(headerLine: string): string {
+  const counts = new Map<string, number>();
+  let inQuotes = false;
+  for (let i = 0; i < headerLine.length; i += 1) {
+    const ch = headerLine[i];
+    if (ch === '"') {
+      if (inQuotes && headerLine[i + 1] === '"') {
+        i += 1; // Escaped quote: skip both characters.
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (!inQuotes && (ch === ',' || ch === ';' || ch === '\t')) {
+      counts.set(ch, (counts.get(ch) ?? 0) + 1);
+    }
+  }
+  let best = ',';
+  let bestCount = 0;
+  for (const candidate of [',', ';', '\t'] as const) {
+    const count = counts.get(candidate) ?? 0;
+    if (count > bestCount) {
+      best = candidate;
+      bestCount = count;
+    }
+  }
+  return best;
+}
+
+/**
+ * Strip a trailing currency suffix such as ` ($)` or ` (£)` from a
+ * header for candidate matching only. The returned mapping keeps the
+ * original header verbatim; this lets GigDocket's own export headers
+ * (`Gross ($)`, `Total ($)`, …) round-trip through detection.
+ */
+function stripMoneySuffix(header: string): string {
+  return header.replace(/\s*\([\$€£]\)\s*$/, '').trim();
 }
 
 function isValidCalendarDate(year: number, month: number, day: number): boolean {

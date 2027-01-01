@@ -134,6 +134,19 @@ describe('CSV import API', () => {
     }
   });
 
+  it('rejects import payloads over the 10 MB cap with a clear error', async () => {
+    const { app, db } = createTestServer();
+    try {
+      const cookie = await bootstrapAndCookie(app);
+      const oversized = `${'Date,Pay\n'.repeat(1)}${'x'.repeat(10 * 1024 * 1024)}`;
+      const res = await app.request('/api/import/parse', { method: 'POST', ...authed(cookie, { text: oversized }) });
+      expect(res.status).toBe(413);
+      expect((await res.json() as { message?: string }).message).toContain('10 MB');
+    } finally {
+      closeDatabase(db);
+    }
+  });
+
   it('supports preset save, list by type, and delete', async () => {
     const { app, db } = createTestServer();
     try {
