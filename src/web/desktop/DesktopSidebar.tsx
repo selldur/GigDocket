@@ -1,13 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ActiveShift } from '../api/types.js';
-import {
-  DiagIcon,
-  ExpensesIcon,
-  LogoutIcon,
-  ShiftsIcon,
-  TodayIcon,
-  UserIcon,
-} from '../components/Icons.js';
+import { DiagIcon, DownloadIcon, ExpensesIcon, LogoutIcon, ShiftsIcon, TodayIcon, UserIcon } from '../components/Icons.js';
 import { formatElapsed } from '../utils/format.js';
 
 export type DesktopNavKey = 'summary' | 'shifts' | 'expenses' | 'analytics';
@@ -23,6 +16,7 @@ interface DesktopSidebarProps {
   readonly onGoToActiveShift: () => void;
   readonly onOpenAccount: () => void;
   readonly onOpenDiagnostics: () => void;
+  readonly onOpenImport: (entityType: 'shift' | 'expense') => void;
   readonly onOpenShortcuts: () => void;
   readonly onLogout: () => void;
 }
@@ -39,6 +33,7 @@ export function DesktopSidebar({
   onGoToActiveShift,
   onOpenAccount,
   onOpenDiagnostics,
+  onOpenImport,
   onOpenShortcuts,
   onLogout,
 }: DesktopSidebarProps) {
@@ -140,6 +135,22 @@ export function DesktopSidebar({
         >
           <UserIcon />
           <span>Account & Vehicles</span>
+        </button>
+        <button
+          type="button"
+          className="desk-nav-btn"
+          onClick={() => onOpenImport('shift')}
+        >
+          <DownloadIcon />
+          <span>Import shifts…</span>
+        </button>
+        <button
+          type="button"
+          className="desk-nav-btn"
+          onClick={() => onOpenImport('expense')}
+        >
+          <DownloadIcon />
+          <span>Import expenses…</span>
         </button>
         <button
           type="button"

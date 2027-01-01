@@ -280,6 +280,31 @@ const MIGRATIONS: readonly Migration[] = [
       `);
     },
   },
+  {
+    version: 12,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS import_presets (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name TEXT NOT NULL,
+          entity_type TEXT NOT NULL CHECK(entity_type IN ('shift', 'expense')),
+          column_mapping TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_import_presets_user_entity
+          ON import_presets(user_id, entity_type);
+
+        CREATE TRIGGER IF NOT EXISTS trg_import_presets_updated
+          AFTER UPDATE ON import_presets
+          BEGIN
+            UPDATE import_presets SET updated_at = datetime('now') WHERE id = NEW.id;
+          END;
+      `);
+    },
+  },
 ];
 
 /**

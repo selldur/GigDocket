@@ -4,6 +4,7 @@ import type { OfflineQueueItem } from '../utils/offlineQueue.js';
 import { LiveShiftCard } from './LiveShiftCard.js';
 import { MissedShiftForm } from './MissedShiftForm.js';
 import { ShiftHistorySection } from './ShiftHistorySection.js';
+import { CsvImportMobileNotice } from '../mobile/CsvImportMobileNotice.js';
 
 type ShiftEntryMode = 'live' | 'missed';
 
@@ -79,6 +80,8 @@ export function ShiftsTab({
           onQueuedOffline={onQueuedOffline}
         />
       )}
+
+      <CsvImportMobileNotice entityType="shift" />
 
       <ShiftHistorySection
         userId={userId}

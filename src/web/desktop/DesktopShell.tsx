@@ -20,6 +20,7 @@ import {
 } from '../utils/format.js';
 import '../styles/desktop.css';
 import '../styles/desktop-tables.css';
+import { CsvImportWizard } from './CsvImportWizard.js';
 import { DesktopAnalyticsView } from './DesktopAnalyticsView.js';
 import { DesktopExpensesView } from './DesktopExpensesView.js';
 import { DesktopShiftsView } from './DesktopShiftsView.js';
@@ -96,6 +97,7 @@ export default function DesktopShell({
   onLogout,
 }: DesktopShellProps) {
   const [view, setView] = useState<DesktopNavKey>('summary');
+  const [importType, setImportType] = useState<import('../api/importTypes.js').ImportEntityType | null>(null);
   const [period, setPeriod] = useState<PeriodKey>('month');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [stopBusy, setStopBusy] = useState(false);
@@ -178,6 +180,7 @@ export default function DesktopShell({
         onGoToActiveShift={() => setView('shifts')}
         onOpenAccount={onOpenAccount}
         onOpenDiagnostics={onOpenDiagnostics}
+        onOpenImport={(entityType) => setImportType(entityType)}
         onOpenShortcuts={() => setShortcutsOpen(true)}
         onLogout={onLogout}
       />
@@ -264,6 +267,13 @@ export default function DesktopShell({
       </main>
 
       <ShortcutsHelpModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+      {importType && (
+        <CsvImportWizard
+          entityType={importType}
+          onClose={() => setImportType(null)}
+          onImported={() => onChanged('Import complete. Data refreshed.')}
+        />
+      )}
     </div>
   );
 }
