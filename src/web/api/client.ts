@@ -308,6 +308,9 @@ export const api = {
     text: string;
     mapping: import('./importTypes.js').ColumnMapping;
     entityType: import('./importTypes.js').ImportEntityType;
+    defaults?: import('./importTypes.js').ImportDefaults;
+    rowOverrides?: import('./importTypes.js').ImportRowOverrides;
+    excludedRowIndexes?: readonly number[];
   }) =>
     requestJson<import('./importTypes.js').ImportPreviewResult>('/api/import/preview', {
       method: 'POST',
@@ -319,6 +322,9 @@ export const api = {
     mapping: import('./importTypes.js').ColumnMapping;
     entityType: import('./importTypes.js').ImportEntityType;
     fileName?: string;
+    defaults?: import('./importTypes.js').ImportDefaults;
+    rowOverrides?: import('./importTypes.js').ImportRowOverrides;
+    excludedRowIndexes?: readonly number[];
   }) =>
     requestJson<import('./importTypes.js').ImportCommitResult>('/api/import/commit', {
       method: 'POST',

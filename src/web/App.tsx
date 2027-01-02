@@ -356,6 +356,7 @@ export function App() {
             refreshToken={refreshToken}
             activeShift={effectiveActiveShift}
             vehicles={vehicles}
+            platforms={platforms}
             maintenanceEvents={maintenanceEvents}
             maintenanceStatuses={maintenanceStatuses}
             currentOdometers={currentOdometers}

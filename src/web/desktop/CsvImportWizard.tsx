@@ -1,69 +1,57 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api/client.js';
+import type { GigPlatform, Vehicle } from '../api/types.js';
 import type {
   ColumnMapping,
+  ImportDefaults,
   ImportEntityType,
   ImportPreset,
   ImportPreviewResult,
+  ImportRowOverrides,
 } from '../api/importTypes.js';
 import { CloseIcon } from '../components/Icons.js';
+import {
+  EXPENSE_IMPORT_FIELDS,
+  IMPORT_FOCUSABLE_SELECTOR,
+  MAX_IMPORT_BYTES,
+  REVALIDATE_DEBOUNCE_MS,
+  SHIFT_IMPORT_FIELDS,
+  importApiMessage,
+  readCsvFileText,
+} from './csvImportFields.js';
+import { CsvImportPreviewStep } from './CsvImportPreviewStep.js';
 import { ImportHistoryPanel } from './ImportHistoryPanel.js';
-
-const FOCUSABLE_SELECTOR =
-  'button:not([disabled]), [href], input:not([disabled]):not([type="hidden"]):not([hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-const MAX_IMPORT_BYTES = 10 * 1024 * 1024;
-
-const SHIFT_FIELDS: readonly { readonly key: string; readonly label: string; readonly required?: boolean }[] = [
-  { key: 'date', label: 'Date', required: true },
-  { key: 'platform', label: 'Platform', required: true },
-  { key: 'startOdometer', label: 'Start odometer', required: true },
-  { key: 'endOdometer', label: 'End odometer', required: true },
-  { key: 'gross', label: 'Gross pay', required: true },
-  { key: 'tips', label: 'Tips' },
-  { key: 'stops', label: 'Stops' },
-  { key: 'notes', label: 'Notes' },
-];
-
-const EXPENSE_FIELDS: readonly { readonly key: string; readonly label: string; readonly required?: boolean }[] = [
-  { key: 'date', label: 'Date', required: true },
-  { key: 'category', label: 'Category', required: true },
-  { key: 'amount', label: 'Amount', required: true },
-  { key: 'store', label: 'Store / merchant' },
-  { key: 'location', label: 'Location' },
-  { key: 'odometer', label: 'Odometer' },
-  { key: 'fuelGallons', label: 'Fuel (gallons)' },
-  { key: 'isFullTank', label: 'Full tank' },
-  { key: 'notes', label: 'Notes' },
-];
 
 type Step = 1 | 2 | 3 | 4;
 
 interface CsvImportWizardProps {
   readonly entityType: ImportEntityType;
+  readonly vehicles?: readonly Vehicle[];
+  readonly platforms?: readonly GigPlatform[];
   readonly onClose: () => void;
   readonly onImported: () => void;
 }
 
-function readFileText(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
-    reader.onerror = () => reject(new Error('Could not read the selected file'));
-    reader.readAsText(file);
-  });
-}
-
-function apiMessage(err: unknown, fallback: string): string {
-  return err instanceof ApiError ? err.message : fallback;
+interface CommitSummary {
+  readonly batchId: string | null;
+  readonly imported: number;
+  readonly duplicates: number;
+  readonly errors: number;
+  readonly excluded: number;
 }
 
 /**
  * Four-step desktop CSV import wizard: upload, map columns (with saved
- * presets), dry-run preview with errors/duplicates, then atomic commit.
- * Desktop-only (`>= 960px` shell); the mobile PWA shows a static notice.
+ * presets), interactive editable preview with bulk defaults & row checkboxes,
+ * then atomic commit with per-batch undo.
  */
-export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWizardProps) {
+export function CsvImportWizard({
+  entityType,
+  vehicles = [],
+  platforms = [],
+  onClose,
+  onImported,
+}: CsvImportWizardProps) {
   const [step, setStep] = useState<Step>(1);
   const [file, setFile] = useState<File | null>(null);
   const [text, setText] = useState('');
@@ -76,30 +64,46 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
   const [presetName, setPresetName] = useState('');
   const [savingPreset, setSavingPreset] = useState(false);
   const [preview, setPreview] = useState<ImportPreviewResult | null>(null);
+  const [defaults, setDefaults] = useState<ImportDefaults>({});
+  const [rowOverrides, setRowOverrides] = useState<ImportRowOverrides>({});
+  const [excludedRowIndexes, setExcludedRowIndexes] = useState<readonly number[]>([]);
+  const [revalidating, setRevalidating] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [result, setResult] = useState<{ batchId: string | null; imported: number; duplicates: number; errors: number } | null>(null);
+  const [result, setResult] = useState<CommitSummary | null>(null);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
-  const fields = entityType === 'shift' ? SHIFT_FIELDS : EXPENSE_FIELDS;
+  const previewSeqRef = useRef(0);
+  const skipNextRevalidateRef = useRef(false);
+  const fields = entityType === 'shift' ? SHIFT_IMPORT_FIELDS : EXPENSE_IMPORT_FIELDS;
 
   useEffect(() => {
     const previousFocus =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     if (dialog) {
-      const firstFocusable = dialog.querySelector<HTMLElement>(FOCUSABLE_SELECTOR);
+      const firstFocusable = dialog.querySelector<HTMLElement>(IMPORT_FOCUSABLE_SELECTOR);
       (firstFocusable ?? dialog).focus();
     }
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        const active = document.activeElement;
+        if (
+          step === 3 &&
+          active instanceof HTMLElement &&
+          dialogRef.current?.contains(active) &&
+          (active.tagName === 'INPUT' || active.tagName === 'SELECT' || active.tagName === 'TEXTAREA')
+        ) {
+          active.blur();
+          return;
+        }
         onClose();
         return;
       }
       if (e.key !== 'Tab' || !dialogRef.current) return;
       const focusables = Array.from(
-        dialogRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        dialogRef.current.querySelectorAll<HTMLElement>(IMPORT_FOCUSABLE_SELECTOR),
       );
       if (focusables.length === 0) {
         e.preventDefault();
@@ -124,7 +128,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
       window.removeEventListener('keydown', onKeyDown);
       if (previousFocus && previousFocus.isConnected) previousFocus.focus();
     };
-  }, [onClose]);
+  }, [onClose, step]);
 
   useEffect(() => {
     let cancelled = false;
@@ -134,20 +138,43 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
     return () => { cancelled = true; };
   }, [entityType]);
 
+  // Debounced server-aligned live re-validation while editing Step 3.
+  useEffect(() => {
+    if (step !== 3 || !text) return;
+    if (skipNextRevalidateRef.current) {
+      skipNextRevalidateRef.current = false;
+      return;
+    }
+    const seq = ++previewSeqRef.current;
+    setRevalidating(true);
+    const timer = window.setTimeout(() => {
+      api.previewImport({ text, mapping, entityType, defaults, rowOverrides, excludedRowIndexes })
+        .then((next) => {
+          if (previewSeqRef.current === seq) {
+            setPreview(next);
+            setError('');
+            setRevalidating(false);
+          }
+        })
+        .catch((err) => {
+          if (previewSeqRef.current === seq) {
+            setError(importApiMessage(err, 'Live validation failed. Check your edits and try again.'));
+            setRevalidating(false);
+          }
+        });
+    }, REVALIDATE_DEBOUNCE_MS);
+    return () => { window.clearTimeout(timer); };
+  }, [step, text, mapping, entityType, defaults, rowOverrides, excludedRowIndexes]);
+
   const handleFile = useCallback(async (next: File | null) => {
     setError(''); setPreview(null); setResult(null);
+    setDefaults({}); setRowOverrides({}); setExcludedRowIndexes([]);
     if (!next) return;
-    if (!/\.csv$/i.test(next.name)) {
-      setError('Choose a .csv file to import.');
-      return;
-    }
-    if (next.size > MAX_IMPORT_BYTES) {
-      setError('That file is too large — imports are limited to 10 MB.');
-      return;
-    }
+    if (!/\.csv$/i.test(next.name)) { setError('Choose a .csv file to import.'); return; }
+    if (next.size > MAX_IMPORT_BYTES) { setError('That file is too large — imports are limited to 10 MB.'); return; }
     setBusy(true);
     try {
-      const contents = await readFileText(next);
+      const contents = await readCsvFileText(next);
       const parsed = await api.parseImportCsv(contents);
       const detected = await api.detectImportMapping(parsed.headers, entityType);
       setFile(next); setText(contents);
@@ -155,7 +182,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
       setPreviewRows(parsed.previewRows); setMapping(detected.mapping);
       setStep(2);
     } catch (err) {
-      setError(apiMessage(err, 'That CSV could not be read. Check the file and try again.'));
+      setError(importApiMessage(err, 'That CSV could not be read. Check the file and try again.'));
     } finally {
       setBusy(false);
     }
@@ -172,16 +199,54 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
 
   const runPreview = useCallback(async () => {
     if (!text) return;
-    setBusy(true); setError(''); setPreview(null);
+    const seq = ++previewSeqRef.current;
+    setBusy(true); setError(''); setPreview(null); setRevalidating(false);
     try {
-      setPreview(await api.previewImport({ text, mapping, entityType }));
-      setStep(3);
+      const res = await api.previewImport({
+        text, mapping, entityType, defaults, rowOverrides, excludedRowIndexes,
+      });
+      if (previewSeqRef.current === seq) {
+        skipNextRevalidateRef.current = true;
+        setPreview(res);
+        setStep(3);
+      }
     } catch (err) {
-      setError(apiMessage(err, 'Preview failed. Check the mapping and try again.'));
+      setError(importApiMessage(err, 'Preview failed. Check the mapping and try again.'));
     } finally {
       setBusy(false);
     }
-  }, [text, mapping, entityType]);
+  }, [text, mapping, entityType, defaults, rowOverrides, excludedRowIndexes]);
+
+  const handleChangeCell = useCallback((rowIndex: number, field: string, value: string) => {
+    setRowOverrides((prev) => {
+      const key = String(rowIndex);
+      return { ...prev, [key]: { ...(prev[key] ?? {}), [field]: value } };
+    });
+  }, []);
+
+  const handleToggleRow = useCallback((rowIndex: number, included: boolean) => {
+    setExcludedRowIndexes((prev) => {
+      const next = new Set(prev);
+      if (included) next.delete(rowIndex);
+      else next.add(rowIndex);
+      return Array.from(next).sort((a, b) => a - b);
+    });
+  }, []);
+
+  const handleToggleRows = useCallback((rowIndexes: readonly number[], included: boolean) => {
+    setExcludedRowIndexes((prev) => {
+      const next = new Set(prev);
+      for (const idx of rowIndexes) {
+        if (included) next.delete(idx);
+        else next.add(idx);
+      }
+      return Array.from(next).sort((a, b) => a - b);
+    });
+  }, []);
+
+  const handleResetEdits = useCallback(() => {
+    setDefaults({}); setRowOverrides({}); setExcludedRowIndexes([]);
+  }, []);
 
   const applyPreset = (preset: ImportPreset) => {
     setPresetError('');
@@ -209,7 +274,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
       setPresets((prev) => [preset, ...prev.filter((p) => p.id !== preset.id)]);
       setPresetName('');
     } catch (err) {
-      setPresetError(apiMessage(err, 'Preset could not be saved.'));
+      setPresetError(importApiMessage(err, 'Preset could not be saved.'));
     } finally {
       setSavingPreset(false);
     }
@@ -228,27 +293,39 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
     if (!text) return;
     setBusy(true); setError(''); setResult(null);
     try {
-      const res = await api.commitImport({ text, mapping, entityType, fileName: file?.name });
-      setResult({ batchId: res.batchId, imported: res.importedCount, duplicates: res.duplicateCount, errors: res.errorCount });
+      const res = await api.commitImport({
+        text, mapping, entityType, fileName: file?.name,
+        defaults, rowOverrides, excludedRowIndexes,
+      });
+      setResult({
+        batchId: res.batchId, imported: res.importedCount, duplicates: res.duplicateCount,
+        errors: res.errorCount, excluded: res.excludedCount,
+      });
       setStep(4);
     } catch (err) {
-      if (err instanceof ApiError && err.status === 400) {
-        setError('Import was rolled back — nothing was saved. Fix the highlighted rows and try again.');
-      } else {
-        setError(apiMessage(err, 'Import failed. Nothing was saved.'));
-      }
+      setError(
+        err instanceof ApiError && err.status === 400
+          ? 'Import was rolled back — nothing was saved. Fix the highlighted rows and try again.'
+          : importApiMessage(err, 'Import failed. Nothing was saved.'),
+      );
     } finally {
       setBusy(false);
     }
   };
 
   const requiredMissing = fields.some((f) => f.required && !mapping[f.key]);
+  const hasEdits =
+    Object.keys(rowOverrides).length > 0 ||
+    excludedRowIndexes.length > 0 ||
+    Boolean(defaults.platform?.trim()) ||
+    Boolean(defaults.category?.trim()) ||
+    Boolean(defaults.vehicleId);
 
   return (
     <div className="lightbox-backdrop" role="presentation" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div
         ref={dialogRef}
-        className="import-modal"
+        className={`import-modal${step === 3 ? ' is-preview' : ''}`}
         role="dialog"
         aria-modal="true"
         aria-label={`Import ${entityType === 'shift' ? 'shifts' : 'expenses'}`}
@@ -257,7 +334,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
         <div className="import-head">
           <div>
             <h2 className="desk-card-title" style={{ fontSize: 17 }}>Import {entityType === 'shift' ? 'Shifts' : 'Expenses'} from CSV</h2>
-            <p className="desk-card-note">Step {step} of 4 · {['Choose a file', 'Map columns', 'Preview & validate', 'Confirm import'][step - 1]}</p>
+            <p className="desk-card-note">Step {step} of 4 · {['Choose a file', 'Map columns', 'Preview & edit', 'Confirm import'][step - 1]}</p>
           </div>
           <button type="button" className="btn-ghost" aria-label="Close import wizard" onClick={onClose}><CloseIcon /></button>
         </div>
@@ -271,32 +348,15 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
               htmlFor="import-csv-file"
               onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
               onDragLeave={() => setDragging(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragging(false);
-                void handleFile(e.dataTransfer.files?.[0] ?? null);
-              }}
+              onDrop={(e) => { e.preventDefault(); setDragging(false); void handleFile(e.dataTransfer.files?.[0] ?? null); }}
             >
               {file ? (
-                <>
-                  <strong>{file.name}</strong>
-                  <span>{rowCount} data row{rowCount === 1 ? '' : 's'} · ready to map</span>
-                </>
+                <><strong>{file.name}</strong><span>{rowCount} data row{rowCount === 1 ? '' : 's'} · ready to map</span></>
               ) : (
-                <>
-                  <strong>Drop a .csv file here, or click to choose</strong>
-                  <span>Header row required · Max 10 MB · Uber, DoorDash, Instacart, bank and card exports</span>
-                </>
+                <><strong>Drop a .csv file here, or click to choose</strong><span>Header row required · Max 10 MB · Uber, DoorDash, Instacart, bank and card exports</span></>
               )}
             </label>
-            <input
-              ref={inputRef}
-              id="import-csv-file"
-              type="file"
-              accept=".csv,text/csv"
-              hidden
-              onChange={(e) => void handleFile(e.target.files?.[0] ?? null)}
-            />
+            <input ref={inputRef} id="import-csv-file" type="file" accept=".csv,text/csv" hidden onChange={(e) => void handleFile(e.target.files?.[0] ?? null)} />
             {file && (
               <button type="button" className="btn-secondary" disabled={busy} onClick={() => { setFile(null); inputRef.current?.click(); }}>
                 Choose a different file
@@ -329,9 +389,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
                   <span>{field.label}{field.required ? ' *' : ''}</span>
                   <select aria-label={`CSV column for ${field.label}`} value={mapping[field.key] ?? ''} onChange={(e) => setFieldHeader(field.key, e.target.value)}>
                     <option value="">— Not mapped —</option>
-                    {headers.map((header) => (
-                      <option key={header} value={header}>{header}</option>
-                    ))}
+                    {headers.map((header) => <option key={header} value={header}>{header}</option>)}
                   </select>
                 </label>
               ))}
@@ -343,14 +401,7 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
               </div>
             )}
             <div className="import-preset-save">
-              <input
-                type="text"
-                placeholder="Save this mapping as a preset…"
-                aria-label="Preset name"
-                value={presetName}
-                maxLength={100}
-                onChange={(e) => setPresetName(e.target.value)}
-              />
+              <input type="text" placeholder="Save this mapping as a preset…" aria-label="Preset name" value={presetName} maxLength={100} onChange={(e) => setPresetName(e.target.value)} />
               <button type="button" className="btn-secondary" disabled={savingPreset || !presetName.trim()} onClick={() => void savePreset()}>
                 {savingPreset ? 'Saving…' : 'Save preset'}
               </button>
@@ -366,49 +417,28 @@ export function CsvImportWizard({ entityType, onClose, onImported }: CsvImportWi
         )}
 
         {step === 3 && preview && (
-          <div className="import-body">
-            <p className="import-summary">
-              <strong>{preview.validCount}</strong> ready · <strong>{preview.duplicateCount}</strong> duplicate{preview.duplicateCount === 1 ? '' : 's'} skipped · <strong>{preview.errorCount}</strong> with errors · {preview.totalRows} total
-            </p>
-            <div className="import-preview-table" role="region" aria-label="Preview rows" tabIndex={0}>
-              <table>
-                <thead><tr><th>Row</th><th>Values</th><th>Status</th></tr></thead>
-                <tbody>
-                  {preview.rows.map((row) => (
-                    <tr key={row.rowIndex} className={row.duplicate ? 'is-duplicate' : row.errors.length > 0 ? 'has-error' : 'is-valid'}>
-                      <td className="tabular">{row.rowIndex + 1}</td>
-                      <td>{row.values.join(' · ')}</td>
-                      <td>
-                        {row.errors.length > 0
-                          ? row.errors.join('; ')
-                          : row.duplicate
-                            ? `Duplicate — ${row.duplicateReason ?? 'skipped'}`
-                            : 'Ready'}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="import-actions">
-              <button type="button" className="btn-ghost" onClick={() => setStep(2)}>Back to mapping</button>
-              <button type="button" className="btn-primary" disabled={busy || preview.validCount === 0} onClick={() => void commit()}>
-                {busy ? 'Importing…' : `Import ${preview.validCount} record${preview.validCount === 1 ? '' : 's'}`}
-              </button>
-            </div>
-            {preview.validCount === 0 && <p className="desk-card-note">No valid rows to import. Fix the errors or adjust the mapping.</p>}
-          </div>
+          <CsvImportPreviewStep
+            entityType={entityType} preview={preview} vehicles={vehicles} platforms={platforms}
+            defaults={defaults} rowOverrides={rowOverrides} excludedRowIndexes={excludedRowIndexes}
+            revalidating={revalidating} busy={busy} hasEdits={hasEdits}
+            onChangeDefaults={setDefaults} onChangeCell={handleChangeCell}
+            onToggleRow={handleToggleRow} onToggleRows={handleToggleRows}
+            onResetEdits={handleResetEdits}
+            onBack={() => { previewSeqRef.current += 1; setRevalidating(false); setStep(2); }}
+            onCommit={() => void commit()}
+          />
         )}
 
         {step === 4 && result && (
           <div className="import-body import-done">
             <h3 className="desk-card-title" style={{ fontSize: 16 }}>Import complete</h3>
             <p className="desk-card-note">
-              {result.imported} imported · {result.duplicates} duplicate{result.duplicates === 1 ? '' : 's'} skipped · {result.errors} row{result.errors === 1 ? '' : 's'} with errors skipped.
+              {result.imported} imported
+              {result.excluded > 0 ? ` · ${result.excluded} excluded` : ''}
+              {' '}· {result.duplicates} duplicate{result.duplicates === 1 ? '' : 's'} skipped
+              {' '}· {result.errors} row{result.errors === 1 ? '' : 's'} with errors skipped.
             </p>
-            {result.batchId && (
-              <ImportHistoryPanel entityType={entityType} onUndoComplete={onImported} />
-            )}
+            {result.batchId && <ImportHistoryPanel entityType={entityType} onUndoComplete={onImported} />}
             <div className="import-actions">
               <button type="button" className="btn-primary" onClick={() => { onImported(); onClose(); }}>Done</button>
             </div>

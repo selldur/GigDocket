@@ -4,6 +4,7 @@ import { api, ApiError } from '../api/client.js';
 import type {
   ActiveShift,
   CurrentOdometersSummary,
+  GigPlatform,
   MaintenanceEvent,
   MaintenanceStatus,
   ToastPayload,
@@ -57,6 +58,7 @@ interface DesktopShellProps {
   readonly refreshToken: number;
   readonly activeShift: ActiveShift | null;
   readonly vehicles: readonly Vehicle[];
+  readonly platforms: readonly GigPlatform[];
   readonly maintenanceEvents: readonly MaintenanceEvent[];
   readonly maintenanceStatuses: readonly MaintenanceStatus[];
   readonly currentOdometers: CurrentOdometersSummary;
@@ -82,6 +84,7 @@ export default function DesktopShell({
   refreshToken,
   activeShift,
   vehicles,
+  platforms,
   maintenanceEvents,
   maintenanceStatuses,
   currentOdometers,
@@ -274,6 +277,8 @@ export default function DesktopShell({
       {importType && (
         <CsvImportWizard
           entityType={importType}
+          vehicles={vehicles}
+          platforms={platforms}
           onClose={() => setImportType(null)}
           onImported={() => onChanged('Import complete. Data refreshed.')}
         />

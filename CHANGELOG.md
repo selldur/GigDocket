@@ -5,6 +5,15 @@ All notable changes to **HiveDocket** *(formerly GigDocket)* will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.1.0] - 2027-01-02
+
+### Added
+- **Interactive CSV Importer v2 (Zero Schema):**
+  - Inline cell editing directly inside Step 3 (`Preview & edit`) of `CsvImportWizard` (`date`, `platform`/`category`, `gross`/`tips`/`amount`, `startOdometer`/`endOdometer`/`odometer`, `stops`/`store`/`fuelGallons`/`isFullTank`, `vehicle`, and `notes`) with debounced server-aligned live re-validation and per-field error highlighting (`aria-invalid`).
+  - Non-destructive bulk default overrides for missing **Vehicle**, **Platform** (shifts), and **Category** (expenses) with `Fills N missing` counts and dashed accent indicators on default-filled cells — never overwrites existing CSV values or explicit edits.
+  - Per-row include/exclude checkboxes with select-all (visible rows), status filter chips (`All` · `Ready` · `Errors` · `Duplicates` · `Excluded`), smart in-file duplicate unblocking when an earlier duplicate is excluded, two-step `Esc` blur-before-close, and full preservation of atomic single-transaction commits and per-batch undo.
+  - Optional `vehicle` CSV column mapping and auto-detection matched by ID or case-insensitive vehicle name (strictly scoped to the owning user).
+
 ## [2.0.1] - 2027-01-02
 
 ### Fixed

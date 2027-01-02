@@ -270,4 +270,76 @@ describe('CSV import API', () => {
       closeDatabase(db);
     }
   });
+
+  it('accepts rowOverrides, defaults, and excludedRowIndexes on preview/commit and undoes cleanly', async () => {
+    const { app, db } = createTestServer();
+    try {
+      const cookie = await bootstrapAndCookie(app);
+      const vehicleRes = await app.request('/api/vehicles', {
+        method: 'POST', ...authed(cookie, { name: 'Bolt EV' }),
+      });
+      expect(vehicleRes.status).toBe(201);
+      const { vehicle } = (await vehicleRes.json()) as { vehicle: { id: string } };
+
+      const csv = 'Date,Platform,Start,End,Pay\n2026-12-10,,100,100,50.00\n2026-12-11,Lyft,150,200,80.00\n';
+      const payload = {
+        text: csv,
+        mapping: SHIFT_MAPPING,
+        entityType: 'shift' as const,
+        fileName: 'edited.csv',
+        defaults: { platform: 'Uber', vehicleId: vehicle.id },
+        rowOverrides: { '0': { endOdometer: '150', notes: 'corrected' } },
+        excludedRowIndexes: [1],
+      };
+
+      const preview = await app.request('/api/import/preview', { method: 'POST', ...authed(cookie, payload) });
+      expect(preview.status).toBe(200);
+      expect(await preview.json()).toMatchObject({ validCount: 1, excludedCount: 1, errorCount: 0 });
+
+      const commit = await app.request('/api/import/commit', { method: 'POST', ...authed(cookie, payload) });
+      expect(commit.status).toBe(200);
+      const commitBody = (await commit.json()) as { batchId: string | null; importedCount: number; excludedCount: number };
+      expect(commitBody).toMatchObject({ importedCount: 1, excludedCount: 1 });
+      const saved = db.prepare('SELECT platform, end_odometer, vehicle_id, notes FROM shifts').get() as {
+        platform: string; end_odometer: number; vehicle_id: string; notes: string;
+      };
+      expect(saved).toEqual({
+        platform: 'Uber', end_odometer: 150, vehicle_id: vehicle.id, notes: 'corrected',
+      });
+
+      const undo = await app.request(`/api/import/batches/${commitBody.batchId}/undo`, {
+        method: 'POST', ...authed(cookie, {}),
+      });
+      expect(undo.status).toBe(200);
+      expect(db.prepare('SELECT COUNT(*) AS n FROM shifts').get() as { n: number }).toEqual({ n: 0 });
+    } finally {
+      closeDatabase(db);
+    }
+  });
+
+  it('rejects malformed rowOverrides keys and out-of-range excludedRowIndexes', async () => {
+    const { app, db } = createTestServer();
+    try {
+      const cookie = await bootstrapAndCookie(app);
+      const badOverrides = await app.request('/api/import/preview', {
+        method: 'POST',
+        ...authed(cookie, {
+          text: SHIFT_CSV, mapping: SHIFT_MAPPING, entityType: 'shift',
+          rowOverrides: { 'not-a-number': { notes: 'x' } },
+        }),
+      });
+      expect(badOverrides.status).toBe(400);
+
+      const badExcluded = await app.request('/api/import/preview', {
+        method: 'POST',
+        ...authed(cookie, {
+          text: SHIFT_CSV, mapping: SHIFT_MAPPING, entityType: 'shift',
+          excludedRowIndexes: [-1],
+        }),
+      });
+      expect(badExcluded.status).toBe(400);
+    } finally {
+      closeDatabase(db);
+    }
+  });
 });
