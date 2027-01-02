@@ -41,7 +41,7 @@ export function EarningsGoalBar({
   }
 
   const periodLabel = period === 'today' ? 'Daily Goal' : 'Weekly Goal';
-  const ringLabel = period === 'today' ? 'DAILY' : 'WEEKLY';
+  const ringLabel = period === 'today' ? 'DAILY GOAL' : 'WEEKLY GOAL';
   const basisLabel = preferences.goalBasis === 'net' ? 'Net' : 'Income';
 
   return (
