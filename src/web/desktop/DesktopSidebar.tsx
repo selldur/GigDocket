@@ -52,7 +52,7 @@ export function DesktopSidebar({
     readonly kbd: string;
     readonly icon: React.ReactNode;
   }[] = [
-    { key: 'summary', label: 'Summary', kbd: '1', icon: <TodayIcon /> },
+    { key: 'summary', label: 'Hive', kbd: '1', icon: <TodayIcon /> },
     { key: 'shifts', label: 'Shifts', kbd: '2', icon: <ShiftsIcon /> },
     { key: 'expenses', label: 'Expenses', kbd: '3', icon: <ExpensesIcon /> },
     { key: 'analytics', label: 'Analytics', kbd: '4', icon: <DiagIcon /> },
@@ -62,8 +62,8 @@ export function DesktopSidebar({
     <aside className="desk-sidebar" aria-label="Desktop navigation">
       <div className="desk-brand">
         <img src="/icons/icon.svg" alt="" />
-        <span>GigDocket</span>
-        <span className="desk-brand-tag">Desk</span>
+        <span>HiveDocket</span>
+        <span className="desk-brand-tag">SixCell</span>
       </div>
 
       <nav className="desk-nav" aria-label="Primary views">

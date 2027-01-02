@@ -1,3 +1,5 @@
+import { readMigratedStorage, removeMigratedStorage } from './storageMigration.js';
+
 /** Envelope persisted in localStorage for an unsaved form draft. */
 export interface DraftCheckpoint<T> {
   readonly scope: string;
@@ -5,12 +7,17 @@ export interface DraftCheckpoint<T> {
   readonly data: T;
 }
 
-const STORAGE_PREFIX = 'gigdocket_draft_v1';
+const STORAGE_PREFIX = 'hivedocket_draft_v1';
+const LEGACY_STORAGE_PREFIX = 'gigdocket_draft_v1';
 const DEFAULT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 /** Build the scoped localStorage key for a user and form scope. */
 export function buildDraftKey(userId: string, scope: string): string {
   return `${STORAGE_PREFIX}:${encodeURIComponent(userId)}:${encodeURIComponent(scope)}`;
+}
+
+function buildLegacyDraftKey(userId: string, scope: string): string {
+  return `${LEGACY_STORAGE_PREFIX}:${encodeURIComponent(userId)}:${encodeURIComponent(scope)}`;
 }
 
 /** Save a form draft checkpoint to localStorage. Silently ignores quota/privacy failures. */
@@ -37,13 +44,11 @@ export function loadDraft<T>(
 ): DraftCheckpoint<T> | null {
   const storage = getLocalStorage();
   if (!storage || !userId || !scope) return null;
-  const key = buildDraftKey(userId, scope);
-  let raw: string | null = null;
-  try {
-    raw = storage.getItem(key);
-  } catch {
-    return null;
-  }
+  const raw = readMigratedStorage(
+    storage,
+    buildDraftKey(userId, scope),
+    buildLegacyDraftKey(userId, scope),
+  );
   if (!raw) return null;
 
   try {
@@ -80,23 +85,27 @@ export function loadDraft<T>(
 export function clearDraft(userId: string, scope: string): void {
   const storage = getLocalStorage();
   if (!storage || !userId || !scope) return;
-  try {
-    storage.removeItem(buildDraftKey(userId, scope));
-  } catch {
-    // Ignore storage removal errors in restricted environments.
-  }
+  removeMigratedStorage(
+    storage,
+    buildDraftKey(userId, scope),
+    buildLegacyDraftKey(userId, scope),
+  );
 }
 
 /** Remove all saved draft checkpoints belonging to a user (e.g. on sign-out). */
 export function clearUserDrafts(userId: string): void {
   const storage = getLocalStorage();
   if (!storage || !userId) return;
-  const prefix = `${STORAGE_PREFIX}:${encodeURIComponent(userId)}:`;
+  const encodedUser = encodeURIComponent(userId);
+  const prefixes = [
+    `${STORAGE_PREFIX}:${encodedUser}:`,
+    `${LEGACY_STORAGE_PREFIX}:${encodedUser}:`,
+  ];
   try {
     const keysToRemove: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
-      if (key !== null && key.startsWith(prefix)) {
+      if (key !== null && prefixes.some((prefix) => key.startsWith(prefix))) {
         keysToRemove.push(key);
       }
     }

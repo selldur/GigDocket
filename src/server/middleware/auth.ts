@@ -1,6 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { AuthService } from '../../core/index.js';
+import { LEGACY_SESSION_COOKIE_NAME } from '../../core/index.js';
 import { SESSION_COOKIE_NAME, type AppEnv } from '../types.js';
 
 const BEARER_HEADER_RE = /^Bearer\s+(\S+)$/i;
@@ -37,7 +38,8 @@ export function sessionMiddleware(
       return;
     }
 
-    const cookieToken = getCookie(c, SESSION_COOKIE_NAME);
+    const cookieToken =
+      getCookie(c, SESSION_COOKIE_NAME) ?? getCookie(c, LEGACY_SESSION_COOKIE_NAME);
     const verified = cookieToken ? resolveAuth().verifySession(cookieToken, options) : null;
     c.set('session', verified);
     c.set('authMethod', verified ? 'cookie' : null);
@@ -84,7 +86,7 @@ export const requireAdmin: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
-/** Writes the HttpOnly, SameSite=Lax (and optional Secure) session cookie. */
+/** Writes the HttpOnly, SameSite=Lax (and optional Secure) session cookie and clears the legacy cookie. */
 export function setSessionCookie(
   c: Context<AppEnv>,
   token: string,
@@ -98,14 +100,26 @@ export function setSessionCookie(
     path: '/',
     expires: new Date(expiresAtIso),
   });
+  deleteCookie(c, LEGACY_SESSION_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: cookieSecure,
+    path: '/',
+  });
 }
 
-/** Clears the session cookie on logout. */
+/** Clears both current and legacy session cookies on logout. */
 export function clearSessionCookie(
   c: Context<AppEnv>,
   cookieSecure: boolean,
 ): void {
   deleteCookie(c, SESSION_COOKIE_NAME, {
+    httpOnly: true,
+    sameSite: 'Lax',
+    secure: cookieSecure,
+    path: '/',
+  });
+  deleteCookie(c, LEGACY_SESSION_COOKIE_NAME, {
     httpOnly: true,
     sameSite: 'Lax',
     secure: cookieSecure,

@@ -49,7 +49,7 @@ export function createAdminBackupRoutes(deps: ServerDependencies): Hono<AppEnv> 
   routes.get('/admin/backup', requireAuth, requireAdmin, (c) => {
     const now = deps.now ? deps.now() : new Date();
     const dateStamp = now.toISOString().slice(0, 10);
-    const filename = `gigdocket-backup-${dateStamp}.db`;
+    const filename = `hivedocket-backup-${dateStamp}.db`;
 
     const snapshot = createDatabaseSnapshot(deps.db, deps.config.dbPath);
     try {

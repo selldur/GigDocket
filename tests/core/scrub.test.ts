@@ -42,7 +42,7 @@ describe('scrubSensitiveTextWithCounts', () => {
       `ipv4=192.168.1.44 ipv6=2001:db8:85a3::8a2e:370:7334`,
       `mac=aa:bb:cc:dd:ee:ff`,
       `Authorization: Bearer secret_token_value_12345`,
-      `Cookie: gigdocket_session=opaqueSessionValue9876`,
+      `Cookie: hivedocket_session=opaqueSessionValue9876`,
       `jwt=eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.signaturePart123`,
       `db=postgresql://admin:hunter2@db.internal:5432/gigdocket`,
       `webhook=https://hooks.example.com/webhooks/abc123/xyz`,
@@ -188,9 +188,9 @@ describe('createLogger', () => {
 
 describe('crashLog', () => {
   it('resolves path beside dbPath and uses temp dir for :memory:', () => {
-    expect(resolveCrashLogPath('/data/gigdocket.db')).toBe('/data/last-crash.log');
+    expect(resolveCrashLogPath('/data/hivedocket.db')).toBe('/data/last-crash.log');
     expect(resolveCrashLogPath(':memory:')).toBe(
-      path.join(os.tmpdir(), 'gigdocket-last-crash.log'),
+      path.join(os.tmpdir(), 'hivedocket-last-crash.log'),
     );
   });
 

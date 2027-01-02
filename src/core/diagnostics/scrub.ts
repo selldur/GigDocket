@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { SESSION_COOKIE_NAME, type ScrubCounts } from '../types.js';
+import { LEGACY_SESSION_COOKIE_NAME, SESSION_COOKIE_NAME, type ScrubCounts } from '../types.js';
 
 /** Optional context passed to scrubSensitiveText to redact known runtime values. */
 export interface ScrubOptions {
@@ -38,7 +38,7 @@ const AUTH_SCHEME_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi;
 const HEADER_SECRET_RE =
   /(["']?)\b(Authorization|Cookie|Set-Cookie)\b\1\s*:\s*("[^"\r\n]*"|'[^'\r\n]*'|[^\r\n]+)/gi;
 const SESSION_COOKIE_RE = new RegExp(
-  `\\b${escapeRegex(SESSION_COOKIE_NAME)}=[A-Za-z0-9._~+/=-]+`,
+  `\\b(${escapeRegex(SESSION_COOKIE_NAME)}|${escapeRegex(LEGACY_SESSION_COOKIE_NAME)})=[A-Za-z0-9._~+/=-]+`,
   'gi',
 );
 const LABELED_SECRET_RE =
@@ -123,9 +123,9 @@ export function scrubSensitiveTextWithCounts(
     return `${scheme} [REDACTED_SECRET]`;
   });
 
-  output = output.replace(SESSION_COOKIE_RE, () => {
+  output = output.replace(SESSION_COOKIE_RE, (_m, cookieName: string) => {
     counts.secrets += 1;
-    return `${SESSION_COOKIE_NAME}=[REDACTED_SECRET]`;
+    return `${cookieName}=[REDACTED_SECRET]`;
   });
 
   output = output.replace(

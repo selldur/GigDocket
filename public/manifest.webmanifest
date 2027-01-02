@@ -1,12 +1,12 @@
 {
-  "name": "GigDocket",
-  "short_name": "GigDocket",
-  "description": "Fast, invite-only gig driver shift, mileage, and expense tracker.",
+  "name": "HiveDocket",
+  "short_name": "HiveDocket",
+  "description": "Gig, mileage, and income tracker by SixCell Labs.",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#000000",
-  "theme_color": "#007AFF",
+  "background_color": "#16181B",
+  "theme_color": "#D98A1A",
   "icons": [
     {
       "src": "/icons/icon.svg",

@@ -166,7 +166,7 @@
   width: 27px;
   height: 27px;
   border-radius: 50%;
-  background: #ffffff;
+  background: var(--switch-knob);
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.24);
   transition: transform 180ms ease;
 }

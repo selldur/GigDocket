@@ -9,14 +9,20 @@ import type {
   UpdateActiveShiftPayload,
 } from '../api/types.js';
 
-/** IndexedDB database metadata — exact legacy `gigdocket_offline_v1` schema. */
-export const OFFLINE_DB_NAME = 'gigdocket_offline_v1';
+import { readMigratedStorage, removeMigratedStorage } from './storageMigration.js';
+
+/** IndexedDB database metadata for HiveDocket offline queue (`gigdocket_offline_v1` migrated once). */
+export const OFFLINE_DB_NAME = 'hivedocket_offline_v1';
+export const LEGACY_OFFLINE_DB_NAME = 'gigdocket_offline_v1';
 export const OFFLINE_DB_VERSION = 1;
 export const OFFLINE_STORE_NAME = 'queue';
 export const OFFLINE_USER_INDEX = 'by_user';
 export const OFFLINE_SHIFT_ID_PREFIX = 'offline-start-';
 
-const USER_HINT_KEY = 'gigdocket_offline_user_hint_v1';
+const USER_HINT_KEY = 'hivedocket_offline_user_hint_v1';
+const LEGACY_USER_HINT_KEY = 'gigdocket_offline_user_hint_v1';
+const IDB_MIGRATED_FLAG = 'hivedocket_idb_migrated_v1';
+let legacyMigrationPromise: Promise<void> | null = null;
 
 interface BaseQueueItem {
   readonly id: string;
@@ -180,14 +186,86 @@ export function deriveEffectiveActiveShift(
   return serverActiveShift;
 }
 
-/** Open the `gigdocket_offline_v1` IndexedDB database (v1, store `queue`, index `by_user`). */
-export function openOfflineDb(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    if (typeof indexedDB === 'undefined') {
-      reject(new Error('IndexedDB is not available in this environment.'));
+/**
+ * One-time guarded migration from legacy `gigdocket_offline_v1` into
+ * `hivedocket_offline_v1`. Uses `indexedDB.databases()` when available so we
+ * never accidentally create an empty legacy database.
+ */
+async function migrateLegacyOfflineDbIfNeeded(): Promise<void> {
+  if (typeof indexedDB === 'undefined') return;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage.getItem(IDB_MIGRATED_FLAG) === '1') {
       return;
     }
-    const request = indexedDB.open(OFFLINE_DB_NAME, OFFLINE_DB_VERSION);
+  } catch {
+    // Proceed without persistent flag in restricted contexts.
+  }
+
+  try {
+    if (typeof indexedDB.databases === 'function') {
+      const existing = await indexedDB.databases();
+      const hasLegacy = existing.some((entry) => entry.name === LEGACY_OFFLINE_DB_NAME);
+      if (!hasLegacy) {
+        markLegacyIdbMigrated();
+        return;
+      }
+    } else {
+      // Without indexedDB.databases(), avoid creating a phantom legacy DB.
+      markLegacyIdbMigrated();
+      return;
+    }
+
+    const legacyDb = await openDbByName(LEGACY_OFFLINE_DB_NAME);
+    const legacyItems = await new Promise<OfflineQueueItem[]>((resolve, reject) => {
+      if (!legacyDb.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+        resolve([]);
+        return;
+      }
+      const tx = legacyDb.transaction(OFFLINE_STORE_NAME, 'readonly');
+      const req = tx.objectStore(OFFLINE_STORE_NAME).getAll();
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as OfflineQueueItem[]) : []);
+      req.onerror = () => reject(req.error ?? new Error('Failed to read legacy offline queue.'));
+    });
+    legacyDb.close();
+
+    if (legacyItems.length > 0) {
+      const newDb = await openDbByName(OFFLINE_DB_NAME);
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const tx = newDb.transaction(OFFLINE_STORE_NAME, 'readwrite');
+          const store = tx.objectStore(OFFLINE_STORE_NAME);
+          for (const item of legacyItems) {
+            store.put(item);
+          }
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => reject(tx.error ?? new Error('Failed to migrate offline queue items.'));
+          tx.onabort = () => reject(tx.error ?? new Error('Offline queue migration aborted.'));
+        });
+      } finally {
+        newDb.close();
+      }
+    }
+
+    indexedDB.deleteDatabase(LEGACY_OFFLINE_DB_NAME);
+    markLegacyIdbMigrated();
+  } catch {
+    // Best-effort migration: never block current queue operations.
+  }
+}
+
+function markLegacyIdbMigrated(): void {
+  try {
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(IDB_MIGRATED_FLAG, '1');
+    }
+  } catch {
+    // Ignore storage errors.
+  }
+}
+
+function openDbByName(name: string): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(name, OFFLINE_DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
@@ -199,6 +277,18 @@ export function openOfflineDb(): Promise<IDBDatabase> {
     request.onerror = () =>
       reject(request.error ?? new Error('Failed to open offline queue database.'));
   });
+}
+
+/** Open the `hivedocket_offline_v1` IndexedDB database (migrating legacy queue items once). */
+export async function openOfflineDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === 'undefined') {
+    throw new Error('IndexedDB is not available in this environment.');
+  }
+  if (!legacyMigrationPromise) {
+    legacyMigrationPromise = migrateLegacyOfflineDbIfNeeded();
+  }
+  await legacyMigrationPromise;
+  return openDbByName(OFFLINE_DB_NAME);
 }
 
 /** Default IndexedDB-backed offline queue storage adapter. */
@@ -286,7 +376,7 @@ export function saveOfflineUserHint(user: PublicUser): void {
 export function loadOfflineUserHint(): PublicUser | null {
   try {
     if (typeof window === 'undefined') return null;
-    const raw = window.localStorage.getItem(USER_HINT_KEY);
+    const raw = readMigratedStorage(window.localStorage, USER_HINT_KEY, LEGACY_USER_HINT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PublicUser>;
     if (
@@ -313,7 +403,7 @@ export function loadOfflineUserHint(): PublicUser | null {
 export function clearOfflineUserHint(): void {
   try {
     if (typeof window === 'undefined') return;
-    window.localStorage.removeItem(USER_HINT_KEY);
+    removeMigratedStorage(window.localStorage, USER_HINT_KEY, LEGACY_USER_HINT_KEY);
   } catch {
     // Ignore restricted storage errors.
   }

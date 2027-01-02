@@ -6,29 +6,33 @@ interface ChevronIconProps {
   readonly open?: boolean;
 }
 
-/** SF-Symbols-style chart card icon for the Today tab. */
+/** Cohesive hex-framed home icon for the Hive tab. */
 export function TodayIcon({ filled = false }: TabIconProps) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       {filled ? (
         <>
-          <rect x="2.5" y="3.5" width="19" height="17" rx="4.2" fill="currentColor" />
           <path
-            d="M7.5 14.2l2.7-2.7 2.2 2.2 4.1-4.1"
-            stroke="var(--surface, #fff)"
-            strokeWidth="2.1"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            d="M12 2.2L20.5 7.1V16.9L12 21.8L3.5 16.9V7.1L12 2.2Z"
+            fill="currentColor"
+          />
+          <path
+            d="M8.4 12.2L12 9.1L15.6 12.2V15.6H8.4V12.2Z"
+            fill="var(--surface)"
           />
         </>
       ) : (
         <>
-          <rect x="3" y="4" width="18" height="16" rx="3.8" stroke="currentColor" strokeWidth="1.8" />
           <path
-            d="M7.5 14.2l2.7-2.7 2.2 2.2 4.1-4.1"
+            d="M12 2.6L20.1 7.3V16.7L12 21.4L3.9 16.7V7.3L12 2.6Z"
             stroke="currentColor"
             strokeWidth="1.8"
-            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M8.4 12.4L12 9.2L15.6 12.4V15.6H8.4V12.4Z"
+            stroke="currentColor"
+            strokeWidth="1.65"
             strokeLinejoin="round"
           />
         </>
@@ -37,7 +41,7 @@ export function TodayIcon({ filled = false }: TabIconProps) {
   );
 }
 
-/** SF-Symbols-style vehicle icon for the Shifts tab. */
+/** Cohesive hex-accented route & vehicle icon for the Shifts tab. */
 export function ShiftsIcon({ filled = false }: TabIconProps) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -48,8 +52,8 @@ export function ShiftsIcon({ filled = false }: TabIconProps) {
             fill="currentColor"
           />
           <path d="M8.8 8.9l1.1-3h4.2l1.1 3H8.8Z" fill="currentColor" />
-          <circle cx="8" cy="14.2" r="1.35" fill="var(--surface, #fff)" />
-          <circle cx="16" cy="14.2" r="1.35" fill="var(--surface, #fff)" />
+          <path d="M8 12.8L9.3 13.55V15.05L8 15.8L6.7 15.05V13.55L8 12.8Z" fill="var(--surface)" />
+          <path d="M16 12.8L17.3 13.55V15.05L16 15.8L14.7 15.05V13.55L16 12.8Z" fill="var(--surface)" />
         </>
       ) : (
         <>
@@ -60,32 +64,39 @@ export function ShiftsIcon({ filled = false }: TabIconProps) {
             strokeLinejoin="round"
           />
           <path d="M8.8 8.9l1.1-3h4.2l1.1 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <circle cx="8" cy="14.2" r="1.35" stroke="currentColor" strokeWidth="1.6" />
-          <circle cx="16" cy="14.2" r="1.35" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M8 12.8L9.3 13.55V15.05L8 15.8L6.7 15.05V13.55L8 12.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M16 12.8L17.3 13.55V15.05L16 15.8L14.7 15.05V13.55L16 12.8Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
         </>
       )}
     </svg>
   );
 }
 
-/** SF-Symbols-style receipt icon for the Expenses tab. */
+/** Cohesive hex-framed receipt icon for the Expenses tab. */
 export function ExpensesIcon({ filled = false }: TabIconProps) {
   return (
     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       {filled ? (
         <>
-          <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z" fill="currentColor" />
-          <path d="M9 8.5h6M9 12h6M9 15.5h3.5" stroke="var(--surface, #fff)" strokeWidth="1.8" strokeLinecap="round" />
+          <path
+            d="M12 2.2L20.5 7.1V16.9L12 21.8L3.5 16.9V7.1L12 2.2Z"
+            fill="currentColor"
+          />
+          <path
+            d="M8.2 7.2H15.8V16.8L14 15.6L12 16.8L10 15.6L8.2 16.8V7.2Z"
+            fill="var(--surface)"
+          />
+          <path d="M10.1 10.2H13.9M10.1 12.8H12.9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </>
       ) : (
         <>
           <path
-            d="M6 3.5h12v17l-3-2-3 2-3-2-3 2v-17Z"
+            d="M6.2 3.6H17.8V20.4L15 18.6L12 20.4L9 18.6L6.2 20.4V3.6Z"
             stroke="currentColor"
             strokeWidth="1.8"
             strokeLinejoin="round"
           />
-          <path d="M9 8.5h6M9 12h6M9 15.5h3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+          <path d="M9.2 8.4H14.8M9.2 11.8H14.8M9.2 15.2H12.6" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
         </>
       )}
     </svg>
@@ -102,11 +113,12 @@ export function UserIcon() {
   );
 }
 
-/** Pulse/waveform icon for Diagnostics. */
+/** Hex-framed pulse icon for Diagnostics & Analytics. */
 export function DiagIcon() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <polyline points="3.5 13.5 7.8 13.5 10.2 7.5 13.8 16.5 16.2 11.5 20.5 11.5" />
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 2.6L20.1 7.3V16.7L12 21.4L3.9 16.7V7.3L12 2.6Z" />
+      <polyline points="6.8 12.5 9.2 12.5 10.9 8.8 13.1 15.2 14.8 11.5 17.2 11.5" strokeWidth="1.7" />
     </svg>
   );
 }
@@ -225,21 +237,31 @@ export function ChevronIcon({ open = false }: ChevronIconProps) {
   );
 }
 
-/** Calm minimal road illustration for empty shift/expense states. */
+/** Calm hex-framed route illustration for empty Hive/Shifts/Expenses states. */
 export function EmptyRoadIllustration() {
   return (
-    <svg width="72" height="56" viewBox="0 0 72 56" fill="none" aria-hidden="true">
-      <rect x="6" y="8" width="60" height="40" rx="12" fill="currentColor" fillOpacity="0.08" />
+    <svg width="68" height="68" viewBox="0 0 68 68" fill="none" aria-hidden="true">
       <path
-        d="M26 42L32 14H40L46 42"
-        stroke="currentColor"
-        strokeOpacity="0.34"
-        strokeWidth="2.4"
-        strokeLinecap="round"
+        d="M34 4L60 19V49L34 64L8 49V19L34 4Z"
+        fill="var(--accent-soft)"
+        stroke="var(--accent)"
+        strokeOpacity="0.48"
+        strokeWidth="2.2"
         strokeLinejoin="round"
       />
-      <line x1="36" y1="20" x2="36" y2="25" stroke="currentColor" strokeOpacity="0.54" strokeWidth="2.4" strokeLinecap="round" />
-      <line x1="36" y1="30" x2="36" y2="36" stroke="currentColor" strokeOpacity="0.54" strokeWidth="2.4" strokeLinecap="round" />
+      <path
+        d="M23 44 C23 36 45 36 45 26"
+        stroke="var(--accent-text)"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeDasharray="3.5 3.5"
+      />
+      <circle cx="23" cy="44" r="3.4" fill="var(--accent)" />
+      <path
+        d="M45 19 C42.2 19 40 21.1 40 23.8 C40 27.1 45 31.4 45 31.4 C45 31.4 50 27.1 50 23.8 C50 21.1 47.8 19 45 19 Z"
+        fill="var(--positive)"
+      />
+      <circle cx="45" cy="23.8" r="1.8" fill="var(--surface)" />
     </svg>
   );
 }

@@ -88,7 +88,7 @@ export function inspectBackupFile(
   const resolvedDir = path.resolve(dir);
   const tmpPath = path.join(
     resolvedDir,
-    `.gigdocket-restore-${crypto.randomUUID()}.db`,
+    `.hivedocket-restore-${crypto.randomUUID()}.db`,
   );
   const resolvedTmpPath = path.resolve(tmpPath);
   if (

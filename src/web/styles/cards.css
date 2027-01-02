@@ -195,8 +195,17 @@
 
 .goal-bar-card {
   display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+}
+
+.goal-ring-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 4px;
 }
 
 .goal-bar-header {
@@ -208,43 +217,18 @@
 }
 
 .goal-bar-label {
-  font-weight: 600;
+  font-weight: 700;
   color: var(--text);
 }
 
 .goal-bar-numbers {
-  font-weight: 600;
-  color: var(--text-muted);
-}
-
-.goal-bar-track {
-  width: 100%;
-  height: 8px;
-  border-radius: var(--radius-pill);
-  background: var(--surface-2);
-  overflow: hidden;
-}
-
-.goal-bar-fill {
-  height: 100%;
-  border-radius: var(--radius-pill);
-  background: var(--accent);
-  transition: width 220ms ease;
-}
-
-.goal-bar-fill.reached {
-  background: var(--positive);
-}
-
-.goal-bar-footer {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text);
 }
 
 .goal-bar-status {
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -253,9 +237,91 @@
   font-weight: 600;
 }
 
-.goal-bar-pct {
+.goal-bar-basis {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-text);
+}
+
+.goal-bar-basis.reached {
+  color: var(--positive-text);
+}
+
+.hex-goal-ring {
+  flex-shrink: 0;
+  width: 92px;
+  height: 92px;
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.hex-goal-ring svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hex-goal-progress {
+  transition: stroke-dashoffset 240ms cubic-bezier(0.22, 1, 0.36, 1),
+    stroke 180ms ease;
+}
+
+.hex-goal-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  pointer-events: none;
+  text-align: center;
+}
+
+.hex-goal-pct {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--accent-text);
+}
+
+.hex-goal-pct.reached {
+  color: var(--positive-text);
+}
+
+.hex-goal-sub {
+  font-size: 8.5px;
   font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--text-muted);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  letter-spacing: 0.06em;
+}
+
+.wordmark-hex {
+  display: inline-block;
+  margin: 0 1px;
+  flex-shrink: 0;
+}
+
+.wordmark-sub {
+  font-size: 13px;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hex-goal-progress {
+    transition: none;
+  }
 }
 
 .draft-banner {

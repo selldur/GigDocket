@@ -3,6 +3,7 @@ import path from 'node:path';
 import { serve } from '@hono/node-server';
 import { collectDbDiagnosticsHealth } from '../core/diagnostics/health.js';
 import {
+  DEFAULT_DB_PATH,
   closeDatabase,
   createAuthService,
   createLogger,
@@ -10,6 +11,8 @@ import {
   parseEnvConfig,
   readLastCrashLogSync,
   resolveCrashLogPath,
+  resolveEffectiveDbPath,
+  resolveLogFilePath,
   resolveReceiptRoot,
   writeCrashLogSync,
   type AppConfig,
@@ -27,14 +30,18 @@ function runDiagnosticsCli(): void {
     extraSecrets.push(process.env.INVITE_BOOTSTRAP_TOKEN);
   }
 
+  const hasExplicitDbPath = Boolean(process.env.DB_PATH && process.env.DB_PATH.trim().length > 0);
   let configStatus: 'valid' | 'invalid' = 'valid';
-  let dbPath = process.env.DB_PATH || '/data/gigdocket.db';
+  let dbPath = resolveEffectiveDbPath(
+    process.env.DB_PATH?.trim() || DEFAULT_DB_PATH,
+    hasExplicitDbPath,
+  ).dbPath;
   let logLevel: AppConfig['logLevel'] = 'info';
   let originHost: string | null = null;
 
   try {
     const cfg = parseEnvConfig(process.env);
-    dbPath = cfg.dbPath;
+    dbPath = resolveEffectiveDbPath(cfg.dbPath, hasExplicitDbPath).dbPath;
     logLevel = cfg.logLevel;
     originHost = new URL(cfg.appOrigin).hostname;
   } catch {
@@ -50,10 +57,7 @@ function runDiagnosticsCli(): void {
   });
 
   const dbExists = dbPath !== ':memory:' && fs.existsSync(dbPath);
-  const logFilePath =
-    dbPath !== ':memory:'
-      ? path.join(path.dirname(dbPath), 'gigdocket.log')
-      : undefined;
+  const logFilePath = resolveLogFilePath(dbPath);
   const hostnames = originHost ? [originHost] : undefined;
   const lastCrashLog = readLastCrashLogSync(
     resolveCrashLogPath(dbPath),
@@ -95,7 +99,10 @@ function runDiagnosticsCli(): void {
 }
 
 function startServer(): void {
-  const config = parseEnvConfig(process.env);
+  const hasExplicitDbPath = Boolean(process.env.DB_PATH && process.env.DB_PATH.trim().length > 0);
+  const rawConfig = parseEnvConfig(process.env);
+  const resolvedDb = resolveEffectiveDbPath(rawConfig.dbPath, hasExplicitDbPath);
+  const config: AppConfig = { ...rawConfig, dbPath: resolvedDb.dbPath };
   const extraSecrets = config.inviteBootstrapToken
     ? [config.inviteBootstrapToken]
     : [];
@@ -108,10 +115,7 @@ function startServer(): void {
   })();
 
   const originHostnames = originHost ? [originHost] : [];
-  const logFilePath =
-    config.dbPath !== ':memory:'
-      ? path.join(path.dirname(config.dbPath), 'gigdocket.log')
-      : undefined;
+  const logFilePath = resolveLogFilePath(config.dbPath);
 
   const logger = createLogger({
     level: config.logLevel,
@@ -122,6 +126,13 @@ function startServer(): void {
       hostnames: originHostnames.length > 0 ? originHostnames : undefined,
     },
   });
+
+  if (resolvedDb.usedLegacyFallback) {
+    logger.info(
+      'db',
+      'Detected existing legacy gigdocket.db while DB_PATH is unset; continuing with legacy database path.',
+    );
+  }
 
   const dbResult = openDatabase(config.dbPath, logger);
   const dbStatus = dbResult.recoveredFromCorrupt ? 'recovered' : 'ok';
@@ -182,7 +193,7 @@ function startServer(): void {
 
   logger.info(
     'server',
-    `GigDocket v${APP_VERSION} listening on port ${config.port} (origin=${config.appOrigin})`,
+    `HiveDocket v${APP_VERSION} listening on port ${config.port} (origin=${config.appOrigin})`,
   );
 
   let shuttingDown = false;

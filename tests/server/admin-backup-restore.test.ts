@@ -234,7 +234,7 @@ describe('POST /api/admin/backup/restore/confirm', () => {
       // after closeDatabase(currentDb), forcing rollback recovery via HTTP.
       const pendingName = fs
         .readdirSync(harness.tempDir)
-        .find((name) => name.startsWith('.gigdocket-restore-'));
+        .find((name) => name.startsWith('.hivedocket-restore-'));
       expect(pendingName).toBeDefined();
       const pendingPath = path.join(harness.tempDir, pendingName!);
       fs.unlinkSync(pendingPath);

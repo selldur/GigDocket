@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gigdocket-shell-v2';
+const CACHE_NAME = 'hivedocket-shell-v1';
 const SHELL_URLS = [
   '/',
   '/index.html',
@@ -91,7 +91,7 @@ self.addEventListener('fetch', (event) => {
             (await caches.match('/index.html')) || (await caches.match('/'));
           return (
             cached ||
-            new Response('GigDocket is offline. Reopen once connected.', {
+            new Response('HiveDocket is offline. Reopen once connected.', {
               status: 503,
               headers: { 'Content-Type': 'text/plain; charset=utf-8' },
             })

@@ -16,6 +16,7 @@ export * from './diagnostics/crashLog.js';
 export * from './diagnostics/health.js';
 export * from './db/schema.js';
 export * from './db/client.js';
+export * from './db/paths.js';
 export * from './db/backup.js';
 export * from './db/restore.js';
 export * from './db/vehiclesRepo.js';

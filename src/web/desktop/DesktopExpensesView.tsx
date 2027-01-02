@@ -220,7 +220,7 @@ export function DesktopExpensesView({
   function handleBulkExport() {
     const chosen = visible.filter((e) => selectedIds.has(e.id));
     if (chosen.length === 0) return;
-    triggerCsvDownload('gigdocket-expenses-selected.csv', buildExpensesCsv(chosen));
+    triggerCsvDownload('hivedocket-expenses-selected.csv', buildExpensesCsv(chosen));
     onChanged(`Exported ${chosen.length} expense(s) to CSV.`);
   }
 

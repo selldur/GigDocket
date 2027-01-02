@@ -448,7 +448,7 @@ const envConfigSchema = z.object({
     .string()
     .trim()
     .min(1, 'DB_PATH cannot be empty')
-    .default('/data/gigdocket.db'),
+    .default('/data/hivedocket.db'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   INVITE_BOOTSTRAP_TOKEN: z
     .string()

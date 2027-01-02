@@ -1,6 +1,6 @@
-import path from 'node:path';
 import { Hono } from 'hono';
 import { collectDbDiagnosticsHealth } from '../../core/diagnostics/health.js';
+import { resolveLogFilePath } from '../../core/db/paths.js';
 import { requireAuth } from '../middleware/auth.js';
 import { APP_VERSION, type AppEnv, type ServerDependencies } from '../types.js';
 
@@ -19,10 +19,7 @@ export function createDiagRoutes(deps: ServerDependencies): Hono<AppEnv> {
 
   routes.get('/diag', requireAuth, (c) => {
     const uptimeSeconds = Math.max(0, (nowFn().getTime() - startedAtMs) / 1000);
-    const logFilePath =
-      deps.config.dbPath !== ':memory:'
-        ? path.join(path.dirname(deps.config.dbPath), 'gigdocket.log')
-        : undefined;
+    const logFilePath = resolveLogFilePath(deps.config.dbPath);
     const extraSecrets = deps.config.inviteBootstrapToken
       ? [deps.config.inviteBootstrapToken]
       : [];

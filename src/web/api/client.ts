@@ -250,13 +250,13 @@ export const api = {
   downloadTaxCsv: (type: 'shifts' | 'expenses', year: TaxExportScope) =>
     downloadBinary(
       `/api/export/csv?type=${type}&year=${encodeURIComponent(String(year))}`,
-      `gigdocket-${type}-${String(year)}.csv`,
+      `hivedocket-${type}-${String(year)}.csv`,
     ),
 
   downloadTaxPacket: (year: TaxExportScope, irsRateCents: number) =>
     downloadBinary(
       `/api/export/packet?year=${encodeURIComponent(String(year))}&irsRateCents=${Math.round(irsRateCents)}`,
-      `gigdocket-tax-packet-${String(year)}.zip`,
+      `hivedocket-tax-packet-${String(year)}.zip`,
     ),
 
   listVehicles: (options?: { includeArchived?: boolean }) =>
@@ -290,7 +290,7 @@ export const api = {
     ),
 
   downloadAdminBackup: () =>
-    downloadBinary('/api/admin/backup', 'gigdocket-backup.db'),
+    downloadBinary('/api/admin/backup', 'hivedocket-backup.db'),
 
   parseImportCsv: (text: string) =>
     requestJson<import('./importTypes.js').ImportParseResult>('/api/import/parse', {

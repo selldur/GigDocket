@@ -19,7 +19,7 @@ WORKDIR /app
 
 ENV NODE_ENV=production \
     PORT=3000 \
-    DB_PATH=/data/gigdocket.db \
+    DB_PATH=/data/hivedocket.db \
     COOKIE_SECURE=true \
     LOG_LEVEL=info
 

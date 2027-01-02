@@ -197,7 +197,7 @@
   border: none;
   border-radius: var(--radius-pill);
   background: var(--accent-fill);
-  color: #ffffff;
+  color: var(--text-on-accent);
   font-size: 13px;
   font-weight: 600;
   letter-spacing: -0.01em;

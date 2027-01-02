@@ -32,7 +32,7 @@ export function createDatabaseSnapshot(
   const resolvedTempDir = path.resolve(tempDir);
   const tmpPath = path.join(
     resolvedTempDir,
-    `.gigdocket-backup-${crypto.randomUUID()}.db`,
+    `.hivedocket-backup-${crypto.randomUUID()}.db`,
   );
   const resolvedTmpPath = path.resolve(tmpPath);
 

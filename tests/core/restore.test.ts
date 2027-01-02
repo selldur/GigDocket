@@ -70,7 +70,7 @@ describe('inspectBackupFile', () => {
       expect(() => inspectBackupFile(livePath, new Uint8Array(0))).toThrow(RestoreError);
       expect(() => inspectBackupFile(livePath, Buffer.from('not a database at all, really'))).toThrow(RestoreError);
       expect(() => inspectBackupFile(':memory:', Buffer.from('SQLite format 3\0rest'))).toThrow(RestoreError);
-      const leftovers = fs.readdirSync(tmpDir).filter((n) => n.startsWith('.gigdocket-restore-'));
+      const leftovers = fs.readdirSync(tmpDir).filter((n) => n.startsWith('.hivedocket-restore-'));
       expect(leftovers).toEqual([]);
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });

@@ -24,7 +24,7 @@ export function FloatingTabBar({
           onClick={() => onSelectTab('today')}
         >
           <TodayIcon filled={activeTab === 'today'} />
-          <span>Summary</span>
+          <span>Hive</span>
         </button>
         <button
           type="button"

@@ -130,7 +130,7 @@ export function ReceiptLightbox({
             >
               ← Prev
             </button>
-            <span style={{ color: '#fff', fontSize: 12 }} className="tabular">
+            <span style={{ color: 'var(--lightbox-fg)', fontSize: 12 }} className="tabular">
               {activeIndex + 1} / {items.length}
             </span>
             <button

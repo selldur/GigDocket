@@ -65,7 +65,7 @@ export function detectImageFormat(bytes: Uint8Array): DetectedImageFormat | null
 
 /** Resolves the persistent receipt storage directory alongside `dbPath`. */
 export function resolveReceiptRoot(dbPath: string): string {
-  if (dbPath === ':memory:') return path.join(os.tmpdir(), 'gigdocket-receipts');
+  if (dbPath === ':memory:') return path.join(os.tmpdir(), 'hivedocket-receipts');
   return path.join(path.dirname(path.resolve(dbPath)), 'receipts');
 }
 

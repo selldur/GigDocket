@@ -133,7 +133,7 @@ export function App() {
   useEffect(() => {
     return registerServiceWorker((applyUpdate) => {
       showToast({
-        message: 'New version of GigDocket ready.',
+        message: 'New version of HiveDocket ready.',
         actionLabel: 'Reload',
         onAction: applyUpdate,
       });
@@ -236,7 +236,7 @@ export function App() {
     return (
       <main className="auth-wrap">
         <div className="state-box">
-          <p className="muted">Loading GigDocket…</p>
+          <p className="muted">Loading HiveDocket…</p>
         </div>
       </main>
     );
@@ -381,7 +381,7 @@ export function App() {
       <header className="top-bar">
         <div className="brand">
           <img src="/icons/icon.svg" alt="" />
-          <span>GigDocket</span>
+          <span>HiveDocket</span>
         </div>
         <div className="top-actions">
           <button

@@ -5,6 +5,8 @@ import type {
   WeekStartDay,
 } from '../api/types.js';
 
+import { readMigratedStorage, removeMigratedStorage } from './storageMigration.js';
+
 /** Default goal and calendar preferences used before the server responds or when unset. */
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   goalEnabled: false,
@@ -15,22 +17,27 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   updatedAt: null,
 };
 
-const STORAGE_PREFIX = 'gigdocket_prefs_v1';
+const STORAGE_PREFIX = 'hivedocket_prefs_v1';
+const LEGACY_STORAGE_PREFIX = 'gigdocket_prefs_v1';
 
 /** Build the scoped localStorage cache key for a user's preferences. */
 export function buildPreferencesKey(userId: string): string {
   return `${STORAGE_PREFIX}:${encodeURIComponent(userId)}`;
 }
 
+function buildLegacyPreferencesKey(userId: string): string {
+  return `${LEGACY_STORAGE_PREFIX}:${encodeURIComponent(userId)}`;
+}
+
 /** Remove cached preferences for `userId` (e.g. on sign-out). */
 export function clearCachedPreferences(userId: string): void {
   const storage = getLocalStorage();
   if (!storage || !userId) return;
-  try {
-    storage.removeItem(buildPreferencesKey(userId));
-  } catch {
-    // Ignore storage removal errors in restricted environments.
-  }
+  removeMigratedStorage(
+    storage,
+    buildPreferencesKey(userId),
+    buildLegacyPreferencesKey(userId),
+  );
 }
 
 /** Load cached user preferences from localStorage for instant offline hydration. */
@@ -38,7 +45,11 @@ export function loadCachedPreferences(userId: string): UserPreferences {
   const storage = getLocalStorage();
   if (!storage || !userId) return DEFAULT_USER_PREFERENCES;
   try {
-    const raw = storage.getItem(buildPreferencesKey(userId));
+    const raw = readMigratedStorage(
+      storage,
+      buildPreferencesKey(userId),
+      buildLegacyPreferencesKey(userId),
+    );
     if (!raw) return DEFAULT_USER_PREFERENCES;
     const parsed = JSON.parse(raw) as Partial<UserPreferences>;
     return normalizePreferences(parsed);
