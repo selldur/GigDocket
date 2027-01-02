@@ -5,6 +5,16 @@ All notable changes to **HiveDocket** *(formerly GigDocket)* will be documented 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.1] - 2027-01-02
+
+### Fixed
+- **Form Eyebrow Spacing:** Added `10px` breathing room between `.section-title` eyebrows and adjacent `.form-stack` forms (`START LIVE SHIFT`, `LOG EXPENSE`, `LOG MISSED SHIFT`).
+- **Light-Mode Placeholder Contrast:** Set `.field input::placeholder` and `.field textarea::placeholder` to `var(--text-muted)` with `opacity: 1` (`6.52:1` Light on `#efece4`, `6.95:1` Dark on `#262a30`).
+- **Double-Failure Restore Exit:** Added an explicit `rollbackFailed` flag on `RestoreError` and an injectable `onFatalRestoreFailure` server callback that logs to `last-crash.log` and exits cleanly (`process.exit(1)` after a `150ms` response flush) when both swap and automatic rollback fail.
+
+### Changed
+- **File-Only Pre-Restore Safety Snapshot:** Extracted `createDatabaseSnapshotFile()` (`VACUUM INTO ?`, `PRAGMA quick_check`, `fs.statSync().size`, zero RAM buffering) and moved pre-restore safety backups via same-directory `fs.renameSync()` + `chmod 0600`.
+
 ## [2.0.0] - 2027-01-01
 
 ### Added
