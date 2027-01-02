@@ -161,16 +161,24 @@ describe('swapDatabaseFromVerifiedBackup', () => {
       const garbagePath = path.join(tmpDir, 'garbage-dir');
       fs.mkdirSync(garbagePath);
 
-      expect(() => swapDatabaseFromVerifiedBackup(liveDb, livePath, garbagePath)).toThrow(RestoreError);
-
-      const { db: reopened } = openDatabase(livePath);
+      let caught: unknown;
       try {
-        const user = reopened
+        swapDatabaseFromVerifiedBackup(liveDb, livePath, garbagePath);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(RestoreError);
+      const restoreErr = caught as RestoreError;
+      expect(restoreErr.recoveredDb).toBeDefined();
+      try {
+        const user = restoreErr.recoveredDb!
           .prepare('SELECT username FROM users WHERE id = ?')
           .get('live-user') as { username: string } | undefined;
         expect(user).toEqual({ username: 'live' });
       } finally {
-        closeDatabase(reopened);
+        if (restoreErr.recoveredDb) {
+          closeDatabase(restoreErr.recoveredDb);
+        }
       }
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });

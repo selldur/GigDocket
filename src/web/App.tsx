@@ -304,6 +304,18 @@ export function App() {
         onPlatformsChanged={refreshPlatforms}
         onClose={() => setAccountOpen(false)}
         onToast={showToast}
+        onDatabaseRestored={async () => {
+          if (user) {
+            clearCachedActiveShift(user.id);
+            clearCachedPeriodViews(user.id);
+            clearCachedPreferences(user.id);
+          }
+          setActiveShift(null);
+          setAccountOpen(false);
+          setRefreshToken((n) => n + 1);
+          await checkSession();
+          showToast('Database restored.');
+        }}
         onSignedOutAll={() => {
           void clearLocalUserState().then(() => {
             showToast('Signed out of all devices.');

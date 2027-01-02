@@ -48,11 +48,14 @@ export interface RestoreSwapResult {
 /** Typed error for restore validation failures, carrying the HTTP status to surface. */
 export class RestoreError extends Error {
   readonly status: number;
+  /** Re-opened database handle when an automatic rollback recovered the previous DB. */
+  readonly recoveredDb?: DatabaseSync;
 
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, recoveredDb?: DatabaseSync) {
     super(message);
     this.name = 'RestoreError';
     this.status = status;
+    this.recoveredDb = recoveredDb;
   }
 }
 
@@ -242,10 +245,11 @@ export function swapDatabaseFromVerifiedBackup(
     removeSidecars(dbPath);
     try {
       fs.renameSync(safetyBackupPath, dbPath);
-      openDatabase(dbPath, logger);
+      const { db: recoveredDb } = openDatabase(dbPath, logger);
       throw new RestoreError(
         500,
         'Restore failed and the previous database was restored. Please try again.',
+        recoveredDb,
       );
     } catch (rollbackErr) {
       if (rollbackErr instanceof RestoreError) throw rollbackErr;

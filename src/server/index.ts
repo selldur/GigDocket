@@ -160,8 +160,9 @@ function startServer(): void {
     startedAtMs: Date.now(),
     staticDir,
     receiptRoot: resolveReceiptRoot(config.dbPath),
-    onDatabaseRestored: (newDb) => {
+    onDatabaseRestored: (newDb, newAuth) => {
       liveDb = newDb;
+      liveAuth = newAuth;
     },
     readLastCrashLog: () =>
       readLastCrashLogSync(

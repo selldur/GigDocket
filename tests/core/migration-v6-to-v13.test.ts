@@ -8,13 +8,23 @@ import {
   startActiveShift,
   updateActiveShiftStartOdometer,
 } from '../../src/core/db/activeShiftsRepo.js';
-import { closeDatabase, openDatabase } from '../../src/core/db/client.js';
-import { listExpenses } from '../../src/core/db/expensesRepo.js';
+import { closeDatabase, openDatabase, withTransaction } from '../../src/core/db/client.js';
+import { createExpense, listExpenses } from '../../src/core/db/expensesRepo.js';
 import { getUserPreferences } from '../../src/core/db/preferencesQueries.js';
 import { createShift, listShifts } from '../../src/core/db/shiftsRepo.js';
 import { createVehicle, listVehicles } from '../../src/core/db/vehiclesRepo.js';
 import { collectDbDiagnosticsHealth } from '../../src/core/diagnostics/health.js';
 import { computeFuelEconomy } from '../../src/core/fuel.js';
+import {
+  listImportBatches,
+  recordImportBatch,
+  undoImportBatch,
+} from '../../src/core/import/batches.js';
+import {
+  deleteImportPreset,
+  listImportPresets,
+  saveImportPreset,
+} from '../../src/core/import/presets.js';
 
 /** Exact DDL snapshot matching git tag v0.1.0 (schema versions 1..6). */
 const V6_DDL = `
@@ -215,7 +225,7 @@ function seedLegacyV6Database(dbPath: string): LegacySnapshot {
   }
 }
 
-describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
+describe('SQLite migration v0.1.0 (v6) -> v2.0.0 (v13)', () => {
   const tempDirs: string[] = [];
 
   afterEach(() => {
@@ -225,7 +235,7 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
     }
   });
 
-  it('upgrades a seeded v6 database to v9 with zero data loss and stays idempotent', () => {
+  it('upgrades a seeded v6 database to v13 with zero data loss and stays idempotent', () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gigdocket-mig-'));
     tempDirs.push(tempDir);
     const dbPath = path.join(tempDir, 'gigdocket.db');
@@ -323,6 +333,117 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
         vehicleId: vehicle.id,
       });
       expect(splitShift.splits).toHaveLength(2);
+
+      // v12 import_presets: create, reject invalid entity_type, trigger updates updated_at, cascade delete.
+      const shiftPreset = saveImportPreset(opened.db, ADMIN_ID, {
+        name: 'DoorDash CSV',
+        entityType: 'shift',
+        columnMapping: { shiftDate: 'Date', gross: 'Gross ($)' },
+      });
+      expect(listImportPresets(opened.db, ADMIN_ID, 'shift')).toHaveLength(1);
+      expect(() => {
+        opened.db
+          .prepare(
+            `INSERT INTO import_presets (id, user_id, name, entity_type, column_mapping, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .run('bad-preset', ADMIN_ID, 'Bad', 'invalid_type', '{}', TS, TS);
+      }).toThrow();
+
+      // Backdate updated_at so trg_import_presets_updated produces a visibly newer timestamp.
+      opened.db
+        .prepare('UPDATE import_presets SET updated_at = ? WHERE id = ?')
+        .run('2020-01-01 00:00:00', shiftPreset.id);
+      opened.db
+        .prepare('UPDATE import_presets SET name = ? WHERE id = ?')
+        .run('DoorDash Export', shiftPreset.id);
+      const updatedPreset = listImportPresets(opened.db, ADMIN_ID, 'shift')[0];
+      expect(updatedPreset?.name).toBe('DoorDash Export');
+      expect(updatedPreset?.updatedAt).not.toBe('2020-01-01 00:00:00');
+
+      expect(deleteImportPreset(opened.db, ADMIN_ID, shiftPreset.id)).toBe(true);
+      expect(listImportPresets(opened.db, ADMIN_ID, 'shift')).toHaveLength(0);
+
+      // Verify ON DELETE CASCADE on import_presets using a throwaway user.
+      const cascadeUserId = 'cascade-preset-user';
+      opened.db
+        .prepare('INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(cascadeUserId, 'cascade_tmp', 'hash', 'member', TS);
+      saveImportPreset(opened.db, cascadeUserId, {
+        name: 'Temp Preset',
+        entityType: 'expense',
+        columnMapping: { amount: 'Total' },
+      });
+      expect(listImportPresets(opened.db, cascadeUserId)).toHaveLength(1);
+      opened.db.prepare('DELETE FROM users WHERE id = ?').run(cascadeUserId);
+      expect(listImportPresets(opened.db, cascadeUserId)).toHaveLength(0);
+
+      // v13 import_batches: record shift + expense batches, list descending, undo deletes ONLY created IDs.
+      const importedShiftId = withTransaction(opened.db, () => {
+        const s = createShift(opened.db, ADMIN_ID, {
+          shiftDate: '2026-01-14',
+          platform: 'Grubhub',
+          startOdometer: 10250,
+          endOdometer: 10280,
+          grossCents: 4400,
+          tipsCents: 1200,
+        });
+        recordImportBatch(opened.db, {
+          userId: ADMIN_ID,
+          entityType: 'shift',
+          fileName: 'shifts-import.csv',
+          importedCount: 1,
+          duplicateCount: 0,
+          errorCount: 0,
+          columnMapping: { shiftDate: 'Date', gross: 'Gross' },
+          createdRowIds: [s.id],
+        });
+        return s.id;
+      });
+      const importedExpenseId = withTransaction(opened.db, () => {
+        const e = createExpense(opened.db, ADMIN_ID, {
+          expenseDate: '2026-01-14',
+          category: 'supplies',
+          amountCents: 1850,
+          notes: 'Insulated bag',
+        });
+        recordImportBatch(opened.db, {
+          userId: ADMIN_ID,
+          entityType: 'expense',
+          fileName: 'expenses-import.csv',
+          importedCount: 1,
+          duplicateCount: 0,
+          errorCount: 0,
+          columnMapping: { expenseDate: 'Date', amount: 'Amount' },
+          createdRowIds: [e.id],
+        });
+        return e.id;
+      });
+
+      const batches = listImportBatches(opened.db, ADMIN_ID);
+      expect(batches).toHaveLength(2);
+      expect(batches[0]!.createdAt >= batches[1]!.createdAt).toBe(true);
+      const shiftBatch = batches.find((b) => b.entityType === 'shift');
+      const expenseBatch = batches.find((b) => b.entityType === 'expense');
+      expect(shiftBatch).toBeDefined();
+      expect(expenseBatch).toBeDefined();
+
+      const shiftUndo = undoImportBatch(opened.db, ADMIN_ID, shiftBatch!.id);
+      expect(shiftUndo).toMatchObject({ deletedCount: 1, alreadyMissingCount: 0 });
+      const expenseUndo = undoImportBatch(opened.db, ADMIN_ID, expenseBatch!.id);
+      expect(expenseUndo).toMatchObject({ deletedCount: 1, alreadyMissingCount: 0 });
+
+      expect(listImportBatches(opened.db, ADMIN_ID)).toHaveLength(0);
+      const remainingShifts = listShifts(opened.db, ADMIN_ID).map((s) => s.id);
+      expect(remainingShifts).not.toContain(importedShiftId);
+      for (const legacyId of ['shift-1', 'shift-2', 'shift-3']) {
+        expect(remainingShifts).toContain(legacyId);
+      }
+      const remainingExpenses = listExpenses(opened.db, ADMIN_ID).map((e) => e.id);
+      expect(remainingExpenses).not.toContain(importedExpenseId);
+      for (const legacyId of ['exp-fuel-1', 'exp-maint-1', 'exp-fuel-2', 'exp-phone-1']) {
+        expect(remainingExpenses).toContain(legacyId);
+      }
     } finally {
       closeDatabase(opened.db);
     }

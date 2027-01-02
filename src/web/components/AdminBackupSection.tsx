@@ -6,10 +6,14 @@ import { triggerBlobDownload } from '../utils/format.js';
 
 interface AdminBackupSectionProps {
   readonly onToast: (message: string) => void;
+  readonly onDatabaseRestored: () => Promise<void>;
 }
 
 /** Admin-only section for downloading a verified SQLite snapshot and restoring from one. */
-export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
+export function AdminBackupSection({
+  onToast,
+  onDatabaseRestored,
+}: AdminBackupSectionProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<RestoreInspectResult | null>(null);
@@ -60,7 +64,7 @@ export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
     try {
       await api.confirmBackupRestore(pendingRestore.restoreToken);
       setPendingRestore(null);
-      onToast('Database restored. You may need to sign in again.');
+      await onDatabaseRestored();
     } catch (err) {
       setRestoreError(
         err instanceof ApiError ? err.message : 'Restore failed. Your current data was kept.',

@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
@@ -26,6 +27,17 @@ function restoreErrorStatus(err: RestoreError): 400 | 413 | 500 {
 /** Returns a standardized error response for a RestoreError. */
 function restoreErrorResponse(c: Context<AppEnv>, err: RestoreError): Response {
   return c.json({ error: 'RESTORE_REJECTED', message: err.message }, restoreErrorStatus(err));
+}
+
+/** Rebinds deps.db, deps.auth, and notifies the entrypoint so timers/shutdown stay live. */
+function rebindDatabase(deps: ServerDependencies, newDb: DatabaseSync): void {
+  const newAuth = createAuthService(newDb, {
+    bootstrapToken: deps.config.inviteBootstrapToken,
+    logger: deps.logger,
+  });
+  deps.db = newDb;
+  deps.auth = newAuth;
+  deps.onDatabaseRestored?.(newDb, newAuth);
 }
 
 /** Creates the admin-only backup download and verified restore routes under `/api/admin/backup`. */
@@ -136,18 +148,15 @@ export function createAdminBackupRoutes(deps: ServerDependencies): Hono<AppEnv> 
       swap = swapDatabaseFromVerifiedBackup(deps.db, deps.config.dbPath, pending.tempFilePath, deps.logger);
     } catch (err) {
       if (err instanceof RestoreError) {
+        if (err.recoveredDb) {
+          rebindDatabase(deps, err.recoveredDb);
+        }
         return c.json({ error: 'RESTORE_FAILED', message: err.message }, restoreErrorStatus(err));
       }
       throw err;
     }
 
-    const newAuth = createAuthService(swap.db, {
-      bootstrapToken: deps.config.inviteBootstrapToken,
-      logger: deps.logger,
-    });
-    deps.db = swap.db;
-    deps.auth = newAuth;
-    deps.onDatabaseRestored?.(swap.db, newAuth);
+    rebindDatabase(deps, swap.db);
 
     deps.logger.info(
       'admin',

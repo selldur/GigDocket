@@ -27,6 +27,7 @@ interface Harness {
   tempDir: string;
   adminCookie: string;
   memberCookie: string;
+  restoredEvents: Array<{ db: DatabaseSync; auth: AuthService }>;
   setLiveDb: (db: DatabaseSync, auth: AuthService) => void;
 }
 
@@ -45,6 +46,7 @@ async function makeTestHarness(): Promise<Harness> {
     INVITE_BOOTSTRAP_TOKEN: BOOTSTRAP_TOKEN,
   });
   const auth = createAuthService(db, { bootstrapToken: BOOTSTRAP_TOKEN, logger });
+  const restoredEvents: Array<{ db: DatabaseSync; auth: AuthService }> = [];
   const deps: ServerDependencies = {
     config,
     db,
@@ -52,6 +54,9 @@ async function makeTestHarness(): Promise<Harness> {
     logger,
     dbStatus: 'ok',
     now: () => new Date('2026-12-29T12:00:00.000Z'),
+    onDatabaseRestored: (newDb, newAuth) => {
+      restoredEvents.push({ db: newDb, auth: newAuth });
+    },
   };
 
   const app = new Hono<AppEnv>();
@@ -84,6 +89,7 @@ async function makeTestHarness(): Promise<Harness> {
     tempDir,
     adminCookie: `${SESSION_COOKIE_NAME}=${adminLogin.sessionToken}`,
     memberCookie: `${SESSION_COOKIE_NAME}=${memberLogin.sessionToken}`,
+    restoredEvents,
     setLiveDb: (newDb, newAuth) => {
       deps.db = newDb;
       deps.auth = newAuth;
@@ -174,6 +180,7 @@ describe('POST /api/admin/backup/restore/confirm', () => {
       const inspect = await uploadBackup(harness.app, harness.adminCookie, makeValidBackupBytes(harness.tempDir));
       const { restoreToken } = (await inspect.json()) as { restoreToken: string };
       const oldDb = harness.deps.db;
+      const oldAuth = harness.deps.auth;
 
       const confirm = await harness.app.request('/api/admin/backup/restore/confirm', {
         method: 'POST',
@@ -194,6 +201,11 @@ describe('POST /api/admin/backup/restore/confirm', () => {
       // Use boolean assertions: expect().toBe() inspects DatabaseSync handles,
       // and inspecting a closed handle throws `database is not open`.
       expect(harness.deps.db !== oldDb).toBe(true);
+      expect(harness.deps.auth !== oldAuth).toBe(true);
+      expect(harness.restoredEvents.length).toBe(1);
+      expect(harness.restoredEvents[0]?.db === harness.deps.db).toBe(true);
+      expect(harness.restoredEvents[0]?.auth === harness.deps.auth).toBe(true);
+      expect(harness.deps.auth.pruneExpiredSessions()).toBe(0);
       expect(oldThrew).toBe(true);
       expect(restored).toEqual({ username: 'restored' });
 
@@ -205,6 +217,54 @@ describe('POST /api/admin/backup/restore/confirm', () => {
         body: JSON.stringify({ restoreToken, confirm: true }),
       });
       expect(again.status).toBe(401);
+    } finally {
+      cleanup(harness);
+    }
+  });
+
+  it('rebinds deps.db/deps.auth and notifies onDatabaseRestored when rollback recovers', async () => {
+    const harness = await makeTestHarness();
+    try {
+      const inspect = await uploadBackup(harness.app, harness.adminCookie, makeValidBackupBytes(harness.tempDir));
+      const { restoreToken } = (await inspect.json()) as { restoreToken: string };
+      const oldDb = harness.deps.db;
+      const oldAuth = harness.deps.auth;
+
+      // Replace the verified temp file with a directory so renameSync fails
+      // after closeDatabase(currentDb), forcing rollback recovery via HTTP.
+      const pendingName = fs
+        .readdirSync(harness.tempDir)
+        .find((name) => name.startsWith('.gigdocket-restore-'));
+      expect(pendingName).toBeDefined();
+      const pendingPath = path.join(harness.tempDir, pendingName!);
+      fs.unlinkSync(pendingPath);
+      fs.mkdirSync(pendingPath);
+
+      const confirm = await harness.app.request('/api/admin/backup/restore/confirm', {
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, Cookie: harness.adminCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restoreToken, confirm: true }),
+      });
+      expect(confirm.status).toBe(500);
+      const body = (await confirm.json()) as { error: string; message: string };
+      expect(body.error).toBe('RESTORE_FAILED');
+      expect(body.message).toContain('previous database was restored');
+
+      let oldThrew = false;
+      try { oldDb.prepare('SELECT 1').get(); } catch { oldThrew = true; }
+      expect(oldThrew).toBe(true);
+      expect(harness.deps.db !== oldDb).toBe(true);
+      expect(harness.deps.auth !== oldAuth).toBe(true);
+      expect(harness.restoredEvents.length).toBe(1);
+      expect(harness.restoredEvents[0]?.db === harness.deps.db).toBe(true);
+      expect(harness.restoredEvents[0]?.auth === harness.deps.auth).toBe(true);
+      expect(harness.deps.auth.pruneExpiredSessions()).toBe(0);
+
+      // Original admin row is intact on the rebound handle.
+      const adminRow = harness.deps.db
+        .prepare('SELECT username FROM users WHERE username = ?')
+        .get('admin1') as { username: string } | undefined;
+      expect(adminRow).toEqual({ username: 'admin1' });
     } finally {
       cleanup(harness);
     }
