@@ -11,6 +11,20 @@ import { listImportBatches, undoImportBatch } from '../../core/import/batches.js
 import { deleteReceiptFile, resolveReceiptRoot } from '../../core/receipts/storage.js';
 
 const mappingSchema = z.record(z.string(), z.string());
+const defaultsSchema = z
+  .object({
+    platform: z.string().trim().max(64).optional(),
+    category: z.string().trim().max(64).optional(),
+    vehicleId: z.string().trim().max(64).nullable().optional(),
+  })
+  .optional();
+const rowOverridesSchema = z
+  .record(z.string().regex(/^\d+$/), z.record(z.string().max(32), z.string().max(500)))
+  .optional();
+const excludedRowIndexesSchema = z
+  .array(z.number().int().min(0).max(100_000))
+  .max(100_000)
+  .optional();
 const parseSchema = z.object({ text: z.string() });
 const detectSchema = z.object({
   headers: z.array(z.string()),
@@ -21,6 +35,9 @@ const previewCommitSchema = z.object({
   mapping: mappingSchema,
   entityType: z.enum(['shift', 'expense']),
   fileName: z.string().max(200).optional(),
+  defaults: defaultsSchema,
+  rowOverrides: rowOverridesSchema,
+  excludedRowIndexes: excludedRowIndexesSchema,
 });
 const presetSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -70,12 +87,18 @@ export function createImportRoutes(deps: ServerDependencies): Hono<AppEnv> {
     if ('response' in auth) return auth.response;
     const body = await parseJsonBody(c, previewCommitSchema, 'Invalid preview payload');
     if (!body.ok) return body.response;
-    const { text, mapping, entityType } = body.data;
+    const { text, mapping, entityType, defaults, rowOverrides, excludedRowIndexes } = body.data;
     const parsed = parseCsv(text);
     if (parsed.headers.length === 0 || parsed.rows.length === 0) {
       return c.json({ error: 'VALIDATION_ERROR', message: 'CSV must have a header row and at least one data row' }, 400);
     }
-    return c.json(previewImport(deps.db, auth.session.user.id, parsed, mapping, entityType));
+    return c.json(
+      previewImport(deps.db, auth.session.user.id, parsed, mapping, entityType, {
+        defaults,
+        rowOverrides,
+        excludedRowIndexes,
+      }),
+    );
   });
 
   routes.post('/import/commit', async (c) => {
@@ -83,12 +106,16 @@ export function createImportRoutes(deps: ServerDependencies): Hono<AppEnv> {
     if ('response' in auth) return auth.response;
     const body = await parseJsonBody(c, previewCommitSchema, 'Invalid commit payload');
     if (!body.ok) return body.response;
-    const { text, mapping, entityType, fileName } = body.data;
+    const { text, mapping, entityType, fileName, defaults, rowOverrides, excludedRowIndexes } = body.data;
     const parsed = parseCsv(text);
     if (parsed.headers.length === 0 || parsed.rows.length === 0) {
       return c.json({ error: 'VALIDATION_ERROR', message: 'CSV must have a header row and at least one data row' }, 400);
     }
-    const result = commitImport(deps.db, auth.session.user.id, parsed, mapping, entityType, fileName);
+    const result = commitImport(deps.db, auth.session.user.id, parsed, mapping, entityType, fileName, {
+      defaults,
+      rowOverrides,
+      excludedRowIndexes,
+    });
     if (result.errors.length > 0) {
       return c.json({ error: 'IMPORT_FAILED', message: 'Import rolled back', ...result }, 400);
     }

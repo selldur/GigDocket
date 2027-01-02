@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { openDatabase } from '../../src/core/index.js';
+import { createVehicle, openDatabase } from '../../src/core/index.js';
 import {
   detectColumnMapping,
   detectDelimiter,
@@ -257,6 +257,151 @@ describe('preview and commit', () => {
       const result = commitImport(db, 'u1', parsed, mapping, 'expense');
       expect(result).toMatchObject({ importedCount: 1, errorCount: 1 });
       expect(db.prepare('SELECT COUNT(*) AS n FROM expenses WHERE user_id = ?').get('u1')).toEqual({ n: 1 });
+    } finally {
+      db.close();
+    }
+  });
+});
+
+describe('v2.1.0 interactive preview overrides, defaults, and exclusions', () => {
+  function freshDbWithVehicles() {
+    const { db } = openDatabase(':memory:');
+    db.prepare(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES ('u1', 'driver', 'hash', 'admin', '2026-12-01T00:00:00.000Z')`).run();
+    db.prepare(`INSERT INTO users (id, username, password_hash, role, created_at) VALUES ('u2', 'other', 'hash', 'member', '2026-12-01T00:00:00.000Z')`).run();
+    const civic = createVehicle(db, 'u1', { name: 'Honda Civic' });
+    const prius = createVehicle(db, 'u1', { name: 'Toyota Prius' });
+    const otherCar = createVehicle(db, 'u2', { name: 'Other Car' });
+    return { db, civic, prius, otherCar };
+  }
+
+  it('auto-detects optional vehicle column headers', () => {
+    expect(detectColumnMapping(['Date', 'Platform', 'Vehicle Name', 'Pay'], 'shift')).toEqual({
+      date: 'Date', platform: 'Platform', vehicle: 'Vehicle Name', gross: 'Pay',
+    });
+    expect(detectColumnMapping(['Date', 'Category', 'Car', 'Amount'], 'expense')).toEqual({
+      date: 'Date', category: 'Category', vehicle: 'Car', amount: 'Amount',
+    });
+  });
+
+  it('fixes invalid rows and populates unmapped columns via rowOverrides', () => {
+    const { db, prius } = freshDbWithVehicles();
+    try {
+      const parsed = parseCsv(SHIFT_CSV);
+      const mapping = {
+        date: 'Trip date', platform: 'App', startOdometer: 'Start',
+        endOdometer: 'End', gross: 'Pay',
+      };
+      const rowOverrides = {
+        '2': { endOdometer: '1200', tips: '15.00', notes: 'fixed odo', vehicle: 'toyota prius' },
+        '3': { date: '2026-12-13' },
+      };
+      const preview = previewImport(db, 'u1', parsed, mapping, 'shift', { rowOverrides });
+      expect(preview).toMatchObject({ totalRows: 5, validCount: 4, duplicateCount: 1, errorCount: 0, excludedCount: 0 });
+      expect(preview.rows[2]?.fieldErrors).toEqual({});
+      expect(preview.rows[2]?.resolvedVehicleId).toBe(prius.id);
+
+      const commit = commitImport(db, 'u1', parsed, mapping, 'shift', 'fixed.csv', { rowOverrides });
+      expect(commit).toMatchObject({ importedCount: 4, duplicateCount: 1, errorCount: 0, excludedCount: 0, errors: [] });
+      const fixed = db
+        .prepare('SELECT end_odometer, tips_cents, notes, vehicle_id FROM shifts WHERE user_id = ? AND shift_date = ?')
+        .get('u1', '2026-12-12') as { end_odometer: number; tips_cents: number; notes: string; vehicle_id: string };
+      expect(fixed).toEqual({
+        end_odometer: 1200, tips_cents: 1500, notes: 'fixed odo', vehicle_id: prius.id,
+      });
+    } finally {
+      db.close();
+    }
+  });
+
+  it('applies bulk defaults only to missing cells without overwriting CSV or explicit overrides', () => {
+    const { db, civic, prius } = freshDbWithVehicles();
+    try {
+      const parsed = parseCsv([
+        'Date,Platform,Start,End,Pay,Vehicle',
+        '2026-12-10,,100,120,40.00,',
+        '2026-12-11,DoorDash,120,150,55.00,Toyota Prius',
+        '2026-12-12,,150,180,60.00,',
+      ].join('\n'));
+      const mapping = {
+        date: 'Date', platform: 'Platform', startOdometer: 'Start',
+        endOdometer: 'End', gross: 'Pay', vehicle: 'Vehicle',
+      };
+      const options = {
+        defaults: { platform: 'Uber', vehicleId: civic.id },
+        // Explicit empty override on row 2 opts out of the default vehicle.
+        rowOverrides: { '2': { vehicle: '' } },
+      };
+      const preview = previewImport(db, 'u1', parsed, mapping, 'shift', options);
+      expect(preview).toMatchObject({ totalRows: 3, validCount: 3, errorCount: 0 });
+      expect(preview.missingCounts).toEqual({ platform: 2, category: 0, vehicle: 1 });
+      expect(preview.rows[0]?.defaultedFields).toEqual(expect.arrayContaining(['platform', 'vehicle']));
+      expect(preview.rows[0]?.resolvedVehicleId).toBe(civic.id);
+      expect(preview.rows[1]?.defaultedFields).toEqual([]);
+      expect(preview.rows[1]?.effectiveValues.platform).toBe('DoorDash');
+      expect(preview.rows[1]?.resolvedVehicleId).toBe(prius.id);
+      expect(preview.rows[2]?.defaultedFields).toEqual(['platform']);
+      expect(preview.rows[2]?.resolvedVehicleId).toBeNull();
+
+      commitImport(db, 'u1', parsed, mapping, 'shift', 'defaults.csv', options);
+      const rows = db
+        .prepare('SELECT shift_date, platform, vehicle_id FROM shifts WHERE user_id = ? ORDER BY shift_date')
+        .all('u1') as Array<{ shift_date: string; platform: string; vehicle_id: string | null }>;
+      expect(rows).toEqual([
+        { shift_date: '2026-12-10', platform: 'Uber', vehicle_id: civic.id },
+        { shift_date: '2026-12-11', platform: 'DoorDash', vehicle_id: prius.id },
+        { shift_date: '2026-12-12', platform: 'Uber', vehicle_id: null },
+      ]);
+    } finally {
+      db.close();
+    }
+  });
+
+  it('rejects unknown vehicles and cross-user vehicle IDs (IDOR protection)', () => {
+    const { db, otherCar } = freshDbWithVehicles();
+    try {
+      const parsed = parseCsv('Date,Category,Amount,Store\n2026-12-10,Supplies,12.00,AutoZone\n');
+      const mapping = { date: 'Date', category: 'Category', amount: 'Amount', store: 'Store' };
+      const preview = previewImport(db, 'u1', parsed, mapping, 'expense', {
+        defaults: { vehicleId: otherCar.id },
+      });
+      expect(preview.errorCount).toBe(1);
+      expect(preview.rows[0]?.fieldErrors.vehicle?.[0]).toContain('Unknown vehicle');
+
+      const previewUnknown = previewImport(db, 'u1', parsed, mapping, 'expense', {
+        rowOverrides: { '0': { vehicle: 'Ghost Van' } },
+      });
+      expect(previewUnknown.errorCount).toBe(1);
+      expect(previewUnknown.rows[0]?.fieldErrors.vehicle?.[0]).toContain('Ghost Van');
+    } finally {
+      db.close();
+    }
+  });
+
+  it('unblocks duplicate row when the earlier duplicate is excluded', () => {
+    const { db } = freshDbWithVehicles();
+    try {
+      const parsed = parseCsv([
+        'Date,Platform,Start,End,Pay,Notes',
+        '2026-12-10,Uber,100,140,80.00,first',
+        '2026-12-10,Uber,100,140,80.00,keep-this-one',
+      ].join('\n'));
+      const mapping = {
+        date: 'Date', platform: 'Platform', startOdometer: 'Start',
+        endOdometer: 'End', gross: 'Pay', notes: 'Notes',
+      };
+      const before = previewImport(db, 'u1', parsed, mapping, 'shift');
+      expect(before).toMatchObject({ validCount: 1, duplicateCount: 1, excludedCount: 0 });
+      expect(before.rows[1]?.duplicate).toBe(true);
+
+      const after = previewImport(db, 'u1', parsed, mapping, 'shift', { excludedRowIndexes: [0] });
+      expect(after).toMatchObject({ validCount: 1, duplicateCount: 0, excludedCount: 1 });
+      expect(after.rows[0]?.excluded).toBe(true);
+      expect(after.rows[1]?.duplicate).toBe(false);
+
+      const commit = commitImport(db, 'u1', parsed, mapping, 'shift', 'dedupe.csv', { excludedRowIndexes: [0] });
+      expect(commit).toMatchObject({ importedCount: 1, duplicateCount: 0, excludedCount: 1, errors: [] });
+      const saved = db.prepare('SELECT notes FROM shifts WHERE user_id = ?').get('u1') as { notes: string };
+      expect(saved.notes).toBe('keep-this-one');
     } finally {
       db.close();
     }

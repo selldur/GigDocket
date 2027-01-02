@@ -27,6 +27,7 @@ export const SHIFT_FIELDS = [
   'gross',
   'tips',
   'stops',
+  'vehicle',
   'notes',
 ] as const;
 export type ShiftField = (typeof SHIFT_FIELDS)[number];
@@ -40,6 +41,7 @@ export const EXPENSE_FIELDS = [
   'odometer',
   'fuelGallons',
   'isFullTank',
+  'vehicle',
   'notes',
 ] as const;
 export type ExpenseField = (typeof EXPENSE_FIELDS)[number];
@@ -67,6 +69,7 @@ const HEADER_CANDIDATES: ReadonlyArray<{
   { label: 'fuelGallons', patterns: [/^fuel.?gallons?$/i, /^gallons?$/i, /^fuel.?volume$/i] },
   { label: 'isFullTank', patterns: [/^full.?tank$/i, /^is.?full.?tank$/i, /^filled$/i] },
   { label: 'stops', patterns: [/^stops?$/i, /^stops.?count$/i, /^deliveries?$/i] },
+  { label: 'vehicle', patterns: [/^vehicle$/i, /^car$/i, /^auto$/i, /^vehicle.?name$/i] },
   { label: 'notes', patterns: [/^notes?$/i, /^memo$/i, /^description$/i, /^details?$/i, /^comment$/i] },
 ];
 
