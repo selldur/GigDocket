@@ -38,7 +38,7 @@ const AUTH_SCHEME_RE = /\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{6,}/gi;
 const HEADER_SECRET_RE =
   /(["']?)\b(Authorization|Cookie|Set-Cookie)\b\1\s*:\s*("[^"\r\n]*"|'[^'\r\n]*'|[^\r\n]+)/gi;
 const SESSION_COOKIE_RE = new RegExp(
-  `\\b(${escapeRegex(SESSION_COOKIE_NAME)}|${escapeRegex(LEGACY_SESSION_COOKIE_NAME)})=[A-Za-z0-9._~+/=-]+`,
+  `\\b(${escapeRegex(SESSION_COOKIE_NAME)}|${escapeRegex(LEGACY_SESSION_COOKIE_NAME)})=[A-Za-z0-9._~+/=%-]+`,
   'gi',
 );
 const LABELED_SECRET_RE =

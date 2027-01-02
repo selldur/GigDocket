@@ -306,14 +306,18 @@ export function App() {
         onToast={showToast}
         onDatabaseRestored={async () => {
           if (user) {
+            clearUserDrafts(user.id);
             clearCachedActiveShift(user.id);
             clearCachedPeriodViews(user.id);
             clearCachedPreferences(user.id);
+            await clearQueueState(user.id);
           }
+          clearOfflineUserHint();
+          setSyncAuthExpired(false);
           setActiveShift(null);
           setAccountOpen(false);
-          setRefreshToken((n) => n + 1);
           await checkSession();
+          setRefreshToken((n) => n + 1);
           showToast('Database restored.');
         }}
         onSignedOutAll={() => {

@@ -1,7 +1,7 @@
 import { Hono, type Context } from 'hono';
 import { getCookie } from 'hono/cookie';
 import { z } from 'zod';
-import { AuthError } from '../../core/index.js';
+import { AuthError, LEGACY_SESSION_COOKIE_NAME } from '../../core/index.js';
 import {
   clearSessionCookie,
   extractBearerToken,
@@ -165,7 +165,8 @@ export function createAuthRoutes(deps: ServerDependencies): Hono<AppEnv> {
       }
       return c.json({ ok: true }, 200);
     }
-    const token = getCookie(c, SESSION_COOKIE_NAME);
+    const token =
+      getCookie(c, SESSION_COOKIE_NAME) ?? getCookie(c, LEGACY_SESSION_COOKIE_NAME);
     if (token) {
       deps.auth.logout(token);
     }

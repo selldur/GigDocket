@@ -39,12 +39,13 @@ export function DesktopSidebar({
 }: DesktopSidebarProps) {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
+  const startedAt = activeShift?.startedAt ?? null;
   useEffect(() => {
-    if (!activeShift) return;
+    if (!startedAt) return;
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(id);
-  }, [activeShift]);
+  }, [startedAt]);
 
   const navItems: readonly {
     readonly key: DesktopNavKey;

@@ -14,7 +14,8 @@ export function AdminBackupSection({
   onToast,
   onDatabaseRestored,
 }: AdminBackupSectionProps) {
-  const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<RestoreInspectResult | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -22,7 +23,7 @@ export function AdminBackupSection({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   async function handleDownloadBackup() {
-    setBusy(true);
+    setDownloading(true);
     setError(null);
     try {
       const { blob, filename } = await api.downloadAdminBackup();
@@ -35,13 +36,13 @@ export function AdminBackupSection({
           : 'Unable to download database backup.',
       );
     } finally {
-      setBusy(false);
+      setDownloading(false);
     }
   }
 
   async function handleRestoreFile(file: File | undefined) {
     if (!file) return;
-    setBusy(true);
+    setVerifying(true);
     setRestoreError(null);
     setError(null);
     try {
@@ -52,7 +53,7 @@ export function AdminBackupSection({
         err instanceof ApiError ? err.message : 'That backup file could not be verified.',
       );
     } finally {
-      setBusy(false);
+      setVerifying(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }
@@ -97,20 +98,20 @@ export function AdminBackupSection({
       <button
         type="button"
         className="btn-secondary"
-        disabled={busy}
+        disabled={downloading || verifying || restoring}
         onClick={() => void handleDownloadBackup()}
       >
-        {busy ? 'Preparing Backup…' : 'Download SQLite Backup'}
+        {downloading ? 'Preparing Backup…' : 'Download SQLite Backup'}
       </button>
 
       <div style={{ marginTop: 12 }}>
         <button
           type="button"
           className="btn-secondary"
-          disabled={busy || restoring}
+          disabled={downloading || verifying || restoring}
           onClick={() => fileInputRef.current?.click()}
         >
-          {busy ? 'Verifying Backup…' : 'Restore from Backup…'}
+          {verifying ? 'Verifying Backup…' : 'Restore from Backup…'}
         </button>
         <input
           ref={fileInputRef}

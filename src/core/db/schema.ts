@@ -299,8 +299,11 @@ export const MIGRATIONS: readonly Migration[] = [
 
         CREATE TRIGGER IF NOT EXISTS trg_import_presets_updated
           AFTER UPDATE ON import_presets
+          WHEN NEW.updated_at = OLD.updated_at
           BEGIN
-            UPDATE import_presets SET updated_at = datetime('now') WHERE id = NEW.id;
+            UPDATE import_presets
+            SET updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+            WHERE id = NEW.id;
           END;
       `);
     },

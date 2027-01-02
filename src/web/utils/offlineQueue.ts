@@ -216,17 +216,21 @@ async function migrateLegacyOfflineDbIfNeeded(): Promise<void> {
     }
 
     const legacyDb = await openDbByName(LEGACY_OFFLINE_DB_NAME);
-    const legacyItems = await new Promise<OfflineQueueItem[]>((resolve, reject) => {
-      if (!legacyDb.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
-        resolve([]);
-        return;
-      }
-      const tx = legacyDb.transaction(OFFLINE_STORE_NAME, 'readonly');
-      const req = tx.objectStore(OFFLINE_STORE_NAME).getAll();
-      req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as OfflineQueueItem[]) : []);
-      req.onerror = () => reject(req.error ?? new Error('Failed to read legacy offline queue.'));
-    });
-    legacyDb.close();
+    let legacyItems: OfflineQueueItem[] = [];
+    try {
+      legacyItems = await new Promise<OfflineQueueItem[]>((resolve, reject) => {
+        if (!legacyDb.objectStoreNames.contains(OFFLINE_STORE_NAME)) {
+          resolve([]);
+          return;
+        }
+        const tx = legacyDb.transaction(OFFLINE_STORE_NAME, 'readonly');
+        const req = tx.objectStore(OFFLINE_STORE_NAME).getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? (req.result as OfflineQueueItem[]) : []);
+        req.onerror = () => reject(req.error ?? new Error('Failed to read legacy offline queue.'));
+      });
+    } finally {
+      legacyDb.close();
+    }
 
     if (legacyItems.length > 0) {
       const newDb = await openDbByName(OFFLINE_DB_NAME);

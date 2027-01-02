@@ -100,7 +100,7 @@ export function inspectBackupFile(
 
   try {
     fs.writeFileSync(resolvedTmpPath, bytes, { mode: 0o600 });
-    const summary = verifyAndSummarize(resolvedTmpPath);
+    const summary = verifyAndSummarize(resolvedTmpPath, bytes);
     return { tempFilePath: resolvedTmpPath, summary };
   } catch (err) {
     try {
@@ -113,7 +113,7 @@ export function inspectBackupFile(
 }
 
 /** Opens a verified backup read-only, runs quick_check + schema/table checks, counts rows. */
-function verifyAndSummarize(filePath: string): BackupRestoreSummary {
+function verifyAndSummarize(filePath: string, sourceBytes: Uint8Array): BackupRestoreSummary {
   const checkDb = new DatabaseSync(filePath, { readOnly: true });
   try {
     const checkRow = checkDb.prepare('PRAGMA quick_check;').get() as
@@ -145,10 +145,10 @@ function verifyAndSummarize(filePath: string): BackupRestoreSummary {
       }
     }
 
-    const sizeBytes = fs.statSync(filePath).size;
+    const sizeBytes = sourceBytes.byteLength;
     const sha256 = crypto
       .createHash('sha256')
-      .update(fs.readFileSync(filePath))
+      .update(sourceBytes)
       .digest('hex');
     return {
       schemaVersion,
@@ -239,6 +239,7 @@ export function swapDatabaseFromVerifiedBackup(
       safetyBackupName: path.basename(safetyBackupPath),
     };
   } catch {
+    safeUnlink(verifiedTempPath);
     // Rollback: restore the safety snapshot and re-open it. This covers both
     // rename failures (original file untouched) and re-open failures (broken
     // file in place) — the snapshot holds every committed row either way.
@@ -278,14 +279,23 @@ function removeSidecars(dbPath: string): void {
 }
 
 /** In-memory registry of verified restores awaiting confirmation (single-process). */
+const MAX_PENDING_RESTORES = 3;
+
 export class RestoreTokenStore {
   private readonly entries = new Map<string, PendingRestore>();
 
   constructor(private readonly now: () => number = () => Date.now()) {}
 
-  /** Registers a verified backup, pruning expired entries first. */
+  /** Registers a verified backup, pruning expired or excess entries first. */
   create(adminUserId: string, tempFilePath: string, summary: BackupRestoreSummary): PendingRestore {
     this.pruneExpired();
+    while (this.entries.size >= MAX_PENDING_RESTORES) {
+      const oldestKey = this.entries.keys().next().value;
+      if (oldestKey === undefined) break;
+      const oldest = this.entries.get(oldestKey);
+      this.entries.delete(oldestKey);
+      if (oldest) safeUnlink(oldest.tempFilePath);
+    }
     const token = crypto.randomUUID();
     const pending: PendingRestore = {
       token,

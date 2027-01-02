@@ -125,21 +125,28 @@ export function undoImportBatch(
 
     let receiptStorageKeys: string[] = [];
     if (entityType === 'expense' && createdRowIds.length > 0) {
-      const placeholders = createdRowIds.map(() => '?').join(', ');
-      const receiptRows = db
-        .prepare(`SELECT storage_key FROM receipts WHERE expense_id IN (${placeholders}) AND user_id = ?`)
-        .all(...createdRowIds, userId) as Array<Record<string, unknown>>;
-      receiptStorageKeys = receiptRows
-        .map((r) => r.storage_key)
-        .filter((key): key is string => typeof key === 'string' && key.length > 0);
+      const chunkSize = 500;
+      for (let i = 0; i < createdRowIds.length; i += chunkSize) {
+        const chunk = createdRowIds.slice(i, i + chunkSize);
+        const placeholders = chunk.map(() => '?').join(', ');
+        const receiptRows = db
+          .prepare(`SELECT storage_key FROM receipts WHERE expense_id IN (${placeholders}) AND user_id = ?`)
+          .all(...chunk, userId) as Array<Record<string, unknown>>;
+        for (const r of receiptRows) {
+          if (typeof r.storage_key === 'string' && r.storage_key.length > 0) {
+            receiptStorageKeys.push(r.storage_key);
+          }
+        }
+      }
     }
 
+    const deleteStmt =
+      entityType === 'shift'
+        ? db.prepare('DELETE FROM shifts WHERE id = ? AND user_id = ?')
+        : db.prepare('DELETE FROM expenses WHERE id = ? AND user_id = ?');
     let deletedCount = 0;
     for (const id of createdRowIds) {
-      const result =
-        entityType === 'shift'
-          ? db.prepare('DELETE FROM shifts WHERE id = ? AND user_id = ?').run(id, userId)
-          : db.prepare('DELETE FROM expenses WHERE id = ? AND user_id = ?').run(id, userId);
+      const result = deleteStmt.run(id, userId);
       deletedCount += Number(result.changes ?? 0);
     }
 

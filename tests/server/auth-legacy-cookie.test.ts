@@ -73,6 +73,13 @@ describe('Dual session cookie compatibility (gigdocket_session -> hivedocket_ses
       const logoutCookies = logoutRes.headers.getSetCookie();
       expect(logoutCookies.some((c) => c.startsWith(`${SESSION_COOKIE_NAME}=;`))).toBe(true);
       expect(logoutCookies.some((c) => c.startsWith(`${LEGACY_SESSION_COOKIE_NAME}=;`))).toBe(true);
+
+      // Server-side session row must actually be revoked after legacy-cookie logout.
+      const afterLogout = await app.request('/api/auth/status', {
+        headers: { Cookie: `${SESSION_COOKIE_NAME}=${token}` },
+      });
+      expect(afterLogout.status).toBe(200);
+      expect(((await afterLogout.json()) as { user: unknown }).user).toBeNull();
     } finally {
       closeDatabase(db);
       fs.rmSync(tmpDir, { recursive: true, force: true });
