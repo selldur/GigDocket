@@ -5,7 +5,7 @@ interface Migration {
   readonly up: (db: DatabaseSync) => void;
 }
 
-const MIGRATIONS: readonly Migration[] = [
+export const MIGRATIONS: readonly Migration[] = [
   {
     version: 1,
     up: (db) => {
@@ -302,6 +302,28 @@ const MIGRATIONS: readonly Migration[] = [
           BEGIN
             UPDATE import_presets SET updated_at = datetime('now') WHERE id = NEW.id;
           END;
+      `);
+    },
+  },
+  {
+    version: 13,
+    up: (db) => {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS import_batches (
+          id TEXT PRIMARY KEY,
+          user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          entity_type TEXT NOT NULL CHECK(entity_type IN ('shift', 'expense')),
+          file_name TEXT,
+          imported_count INTEGER NOT NULL CHECK(imported_count >= 0),
+          duplicate_count INTEGER NOT NULL CHECK(duplicate_count >= 0),
+          error_count INTEGER NOT NULL CHECK(error_count >= 0),
+          column_mapping TEXT NOT NULL,
+          created_row_ids TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_import_batches_user_created
+          ON import_batches(user_id, created_at DESC);
       `);
     },
   },

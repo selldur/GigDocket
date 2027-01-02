@@ -21,6 +21,7 @@ import {
   type ImportEntityType,
   type ParsedCsvRow,
 } from './csv.js';
+import { recordImportBatch, sanitizeFileName } from './batches.js';
 
 export interface MappedRow {
   readonly rowIndex: number;
@@ -48,6 +49,7 @@ export interface ImportPreviewResult {
 }
 
 export interface ImportCommitResult {
+  readonly batchId: string | null;
   readonly importedCount: number;
   readonly duplicateCount: number;
   readonly errorCount: number;
@@ -254,30 +256,43 @@ export function commitImport(
   parsed: { headers: readonly string[]; rows: readonly ParsedCsvRow[] },
   mapping: ColumnMapping,
   entityType: ImportEntityType,
+  fileName?: string,
 ): ImportCommitResult {
   const preview = previewImport(db, userId, parsed, mapping, entityType);
   const mapped = mapRows(parsed.rows, parsed.headers, mapping, entityType);
   const errors: string[] = [];
   let importedCount = 0;
+  let batchId: string | null = null;
   try {
     withTransaction(db, () => {
+      const createdRowIds: string[] = [];
       for (const [index, m] of mapped.entries()) {
         const previewRow = preview.rows[index];
         if (!previewRow || m.errors.length > 0 || previewRow.duplicate) continue;
-        if (entityType === 'shift') {
-          createShift(db, userId, m.input as NewShiftInput);
-        } else {
-          createExpense(db, userId, m.input as NewExpenseInput);
-        }
+        const created =
+          entityType === 'shift'
+            ? createShift(db, userId, m.input as NewShiftInput)
+            : createExpense(db, userId, m.input as NewExpenseInput);
+        createdRowIds.push(created.id);
         importedCount += 1;
       }
+      batchId = recordImportBatch(db, {
+        userId,
+        entityType,
+        fileName: sanitizeFileName(fileName),
+        importedCount,
+        duplicateCount: preview.duplicateCount,
+        errorCount: preview.errorCount,
+        columnMapping: mapping,
+        createdRowIds,
+      });
     });
   } catch (err) {
     // withTransaction already rolled back the whole batch.
     errors.push(err instanceof Error ? err.message : String(err));
-    return { importedCount: 0, duplicateCount: preview.duplicateCount, errorCount: preview.errorCount, errors };
+    return { batchId: null, importedCount: 0, duplicateCount: preview.duplicateCount, errorCount: preview.errorCount, errors };
   }
-  return { importedCount, duplicateCount: preview.duplicateCount, errorCount: preview.errorCount, errors: [] };
+  return { batchId, importedCount, duplicateCount: preview.duplicateCount, errorCount: preview.errorCount, errors: [] };
 }
 
 function loadExistingKeys(db: DatabaseSync, userId: string, entityType: ImportEntityType): Set<string> {

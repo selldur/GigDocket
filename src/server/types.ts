@@ -7,7 +7,7 @@ import type {
 } from '../core/index.js';
 
 /** Single-source application version reported by /healthz and /diag. */
-export const APP_VERSION = '1.4.1';
+export const APP_VERSION = '1.5.0';
 export { SESSION_COOKIE_NAME } from '../core/index.js';
 
 /** Result of evaluating a rate-limit bucket. */
@@ -31,11 +31,13 @@ export interface AppEnv {
   };
 }
 
-/** Explicit dependencies injected into the Hono app factory. */
+/** Explicit dependencies injected into the Hono app factory.
+ * `db` and `auth` are mutable so a verified backup restore can atomically
+ * rebind the live data layer without restarting the process. */
 export interface ServerDependencies {
-  readonly config: AppConfig;
-  readonly db: DatabaseSync;
-  readonly auth: AuthService;
+  config: AppConfig;
+  db: DatabaseSync;
+  auth: AuthService;
   readonly logger: AppLogger;
   readonly dbStatus: 'ok' | 'recovered' | 'error';
   readonly startedAtMs?: number;
@@ -44,4 +46,6 @@ export interface ServerDependencies {
   readonly staticDir?: string;
   readonly receiptRoot?: string;
   readonly readLastCrashLog?: () => string | null;
+  /** Called after a successful restore so the entrypoint can swap its shutdown handle. */
+  readonly onDatabaseRestored?: (newDb: DatabaseSync, newAuth: AuthService) => void;
 }

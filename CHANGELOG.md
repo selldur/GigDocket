@@ -5,6 +5,15 @@ All notable changes to **GigDocket** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.5.0] - 2027-01-01
+
+### Added
+- **Admin Backup Restore (SQLite `v13`):** Admin-only two-step restore (`POST /api/admin/backup/restore/inspect` → `confirm`) that verifies the uploaded `.db` file (SQLite magic header, `PRAGMA quick_check`, schema version `1..13`, required tables), takes a pre-restore safety backup, swaps the live database atomically with automatic rollback to the safety backup on failure, and rebinds the running data layer without a restart. Pending restores are single-use, admin-bound, and expire after 5 minutes.
+- **Per-Batch Import Undo (SQLite `v13`):** Every successful CSV import commit now records an `import_batches` row (entity type, counts, mapping, and only the created row IDs) inside the same transaction as the imported rows. `GET /api/import/batches` lists recent batches and `POST /api/import/batches/:id/undo` deletes exactly the rows that batch created (cascading splits and receipts), scoped strictly to the owning user.
+
+### Removed
+- **Mobile Desktop-Only Import Notices:** Removed the "CSV import is a desktop feature" card from the mobile Shifts and Expenses tabs (the mobile PWA has no import entry point). Desktop CSV import (`>= 960px`) is unchanged.
+
 ## [1.4.1] - 2027-01-01
 
 ### Fixed

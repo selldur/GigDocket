@@ -46,8 +46,8 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
 
   app.use('*', securityHeadersMiddleware());
-  app.use('/api/*', sessionMiddleware(deps.auth));
-  app.use('/diag', sessionMiddleware(deps.auth, { readOnly: true }));
+  app.use('/api/*', sessionMiddleware(() => deps.auth));
+  app.use('/diag', sessionMiddleware(() => deps.auth, { readOnly: true }));
   app.use('*', csrfOriginMiddleware(deps.config.appOrigin, deps.logger));
 
   const jsonBodyLimit = bodyLimit({
@@ -71,6 +71,18 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
       ),
   });
 
+  const restoreBodyLimit = bodyLimit({
+    maxSize: 50 * 1024 * 1024,
+    onError: (c) =>
+      c.json(
+        {
+          error: 'PAYLOAD_TOO_LARGE',
+          message: 'Backup file is too large (50 MB maximum)',
+        },
+        413,
+      ),
+  });
+
   app.use('/api/*', async (c, next) => {
     if (
       c.req.method.toUpperCase() === 'POST' &&
@@ -78,6 +90,12 @@ export function createApp(deps: ServerDependencies): Hono<AppEnv> {
     ) {
       await next();
       return;
+    }
+    if (
+      c.req.method.toUpperCase() === 'POST' &&
+      c.req.path === '/api/admin/backup/restore/inspect'
+    ) {
+      return restoreBodyLimit(c, next);
     }
     if (
       c.req.method.toUpperCase() === 'POST' &&

@@ -7,6 +7,8 @@ import { parseJsonBody } from './helpers.js';
 import { detectColumnMapping, parseCsv, validateCsvStructure } from '../../core/import/csv.js';
 import { commitImport, previewImport } from '../../core/import/importEngine.js';
 import { deleteImportPreset, listImportPresets, saveImportPreset } from '../../core/import/presets.js';
+import { listImportBatches, undoImportBatch } from '../../core/import/batches.js';
+import { deleteReceiptFile, resolveReceiptRoot } from '../../core/receipts/storage.js';
 
 const mappingSchema = z.record(z.string(), z.string());
 const parseSchema = z.object({ text: z.string() });
@@ -18,6 +20,7 @@ const previewCommitSchema = z.object({
   text: z.string(),
   mapping: mappingSchema,
   entityType: z.enum(['shift', 'expense']),
+  fileName: z.string().max(200).optional(),
 });
 const presetSchema = z.object({
   name: z.string().trim().min(1).max(100),
@@ -80,16 +83,47 @@ export function createImportRoutes(deps: ServerDependencies): Hono<AppEnv> {
     if ('response' in auth) return auth.response;
     const body = await parseJsonBody(c, previewCommitSchema, 'Invalid commit payload');
     if (!body.ok) return body.response;
-    const { text, mapping, entityType } = body.data;
+    const { text, mapping, entityType, fileName } = body.data;
     const parsed = parseCsv(text);
     if (parsed.headers.length === 0 || parsed.rows.length === 0) {
       return c.json({ error: 'VALIDATION_ERROR', message: 'CSV must have a header row and at least one data row' }, 400);
     }
-    const result = commitImport(deps.db, auth.session.user.id, parsed, mapping, entityType);
+    const result = commitImport(deps.db, auth.session.user.id, parsed, mapping, entityType, fileName);
     if (result.errors.length > 0) {
       return c.json({ error: 'IMPORT_FAILED', message: 'Import rolled back', ...result }, 400);
     }
     return c.json(result);
+  });
+
+  routes.get('/import/batches', (c) => {
+    const auth = requireSession(c);
+    if ('response' in auth) return auth.response;
+    const raw = c.req.query('type');
+    const entityType = raw === 'shift' || raw === 'expense' ? raw : undefined;
+    return c.json({ batches: listImportBatches(deps.db, auth.session.user.id, entityType) });
+  });
+
+  routes.post('/import/batches/:id/undo', async (c) => {
+    const auth = requireSession(c);
+    if ('response' in auth) return auth.response;
+    const outcome = undoImportBatch(deps.db, auth.session.user.id, c.req.param('id'));
+    if (!outcome) {
+      return c.json({ error: 'NOT_FOUND', message: 'Import batch not found' }, 404);
+    }
+    const receiptRoot = deps.receiptRoot ?? resolveReceiptRoot(deps.config.dbPath);
+    for (const storageKey of outcome.receiptStorageKeys) {
+      try {
+        await deleteReceiptFile(receiptRoot, storageKey);
+      } catch {
+        // Best-effort receipt cleanup: DB rows are already deleted.
+      }
+    }
+    return c.json({
+      batchId: outcome.batchId,
+      entityType: outcome.entityType,
+      deletedCount: outcome.deletedCount,
+      alreadyMissingCount: outcome.alreadyMissingCount,
+    });
   });
 
   routes.get('/import/presets', (c) => {

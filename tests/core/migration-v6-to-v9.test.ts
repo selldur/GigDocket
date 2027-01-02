@@ -240,7 +240,7 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
       const maxVer = opened.db
         .prepare('SELECT MAX(version) AS version FROM schema_migrations')
         .get() as { version: number };
-      expect(maxVer.version).toBe(12);
+      expect(maxVer.version).toBe(13);
 
       const quickCheck = opened.db.prepare('PRAGMA quick_check;').get() as Record<string, unknown>;
       expect(Object.values(quickCheck)[0]).toBe('ok');
@@ -339,14 +339,14 @@ describe('SQLite migration v0.1.0 (v6) -> v1.0.0 (v9)', () => {
       const maxVer = reopened.db
         .prepare('SELECT MAX(version) AS version FROM schema_migrations')
         .get() as { version: number };
-      expect(maxVer.version).toBe(12);
+      expect(maxVer.version).toBe(13);
       expect(captureSnapshot(reopened.db)).toEqual(countsBeforeReopen);
     } finally {
       closeDatabase(reopened.db);
     }
 
     expect(collectDbDiagnosticsHealth({ dbPath })).toMatchObject({
-      schemaVersion: 12,
+      schemaVersion: 13,
       quickCheck: 'ok',
       corruptFileCount: 0,
     });

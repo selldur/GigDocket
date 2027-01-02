@@ -142,7 +142,7 @@ describe('vehiclesRepo & schema v9', () => {
       ).run();
 
       const version = runMigrations(db);
-      expect(version).toBe(12);
+      expect(version).toBe(13);
 
       const shifts = listShifts(db, 'u1');
       expect(shifts).toHaveLength(1);
