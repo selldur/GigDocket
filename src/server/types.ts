@@ -7,7 +7,7 @@ import type {
 } from '../core/index.js';
 
 /** Single-source application version reported by /healthz and /diag. */
-export const APP_VERSION = '2.0.0';
+export const APP_VERSION = '2.0.1';
 export { SESSION_COOKIE_NAME } from '../core/index.js';
 
 /** Result of evaluating a rate-limit bucket. */
@@ -48,4 +48,6 @@ export interface ServerDependencies {
   readonly readLastCrashLog?: () => string | null;
   /** Called after a successful restore so the entrypoint can swap its shutdown handle. */
   readonly onDatabaseRestored?: (newDb: DatabaseSync, newAuth: AuthService) => void;
+  /** Called when both restore and automatic rollback fail, leaving no live DB handle. */
+  readonly onFatalRestoreFailure?: () => void;
 }

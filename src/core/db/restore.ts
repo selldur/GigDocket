@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import type { AppLogger } from '../types.js';
-import { createDatabaseSnapshot } from './backup.js';
+import { createDatabaseSnapshotFile } from './backup.js';
 import { closeDatabase, openDatabase } from './client.js';
 import { MIGRATIONS } from './schema.js';
 
@@ -50,12 +50,20 @@ export class RestoreError extends Error {
   readonly status: number;
   /** Re-opened database handle when an automatic rollback recovered the previous DB. */
   readonly recoveredDb?: DatabaseSync;
+  /** True when both swap and automatic rollback failed, leaving no live DB handle. */
+  readonly rollbackFailed: boolean;
 
-  constructor(status: number, message: string, recoveredDb?: DatabaseSync) {
+  constructor(
+    status: number,
+    message: string,
+    recoveredDb?: DatabaseSync,
+    rollbackFailed = false,
+  ) {
     super(message);
     this.name = 'RestoreError';
     this.status = status;
     this.recoveredDb = recoveredDb;
+    this.rollbackFailed = rollbackFailed;
   }
 }
 
@@ -216,9 +224,9 @@ export function swapDatabaseFromVerifiedBackup(
   const safetyBackupPath = `${dbPath}.pre-restore-${timestamp}.db`;
 
   // 1. Pre-restore safety snapshot of the live DB (before closing the handle).
-  const snapshot = createDatabaseSnapshot(currentDb, dbPath);
+  const snapshot = createDatabaseSnapshotFile(currentDb, dbPath);
   try {
-    fs.copyFileSync(snapshot.filePath, safetyBackupPath);
+    fs.renameSync(snapshot.filePath, safetyBackupPath);
     fs.chmodSync(safetyBackupPath, 0o600);
   } finally {
     snapshot.cleanup();
@@ -263,6 +271,8 @@ export function swapDatabaseFromVerifiedBackup(
       throw new RestoreError(
         500,
         'Restore failed and automatic rollback failed. The safety backup was preserved on disk.',
+        undefined,
+        true,
       );
     }
   }

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { openDatabase, closeDatabase } from '../../src/core/index.js';
 import { createDatabaseSnapshot } from '../../src/core/db/backup.js';
 import {
@@ -185,13 +185,60 @@ describe('swapDatabaseFromVerifiedBackup', () => {
     }
   });
 
+  it('marks rollbackFailed when both swap and automatic rollback fail', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gigdocket-restore-double-fail-'));
+    const livePath = path.join(tmpDir, 'gigdocket.db');
+    const { db: liveDb } = openDatabase(livePath);
+    const realRenameSync = fs.renameSync;
+    try {
+      insertUser(liveDb, 'live-user', 'live');
+      const upload = makeBackupFile(tmpDir, 'source.db');
+      const { tempFilePath } = inspectBackupFile(livePath, fs.readFileSync(upload));
+
+      vi.spyOn(fs, 'renameSync').mockImplementation((src, dest) => {
+        if (String(dest) === livePath) {
+          throw new Error('simulated rename failure');
+        }
+        return realRenameSync(src, dest);
+      });
+
+      let caught: unknown;
+      try {
+        swapDatabaseFromVerifiedBackup(liveDb, livePath, tempFilePath);
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(RestoreError);
+      const restoreErr = caught as RestoreError;
+      expect(restoreErr.status).toBe(500);
+      expect(restoreErr.recoveredDb).toBeUndefined();
+      expect(restoreErr.rollbackFailed).toBe(true);
+      expect(restoreErr.message).toContain('automatic rollback failed');
+
+      const safetyFiles = fs
+        .readdirSync(tmpDir)
+        .filter((name) => name.startsWith('gigdocket.db.pre-restore-'));
+      expect(safetyFiles.length).toBe(1);
+    } finally {
+      vi.restoreAllMocks();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
   it('rejects a missing verified file without touching the live database', () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gigdocket-restore-missing-'));
     const livePath = path.join(tmpDir, 'gigdocket.db');
     const { db: liveDb } = openDatabase(livePath);
     try {
       insertUser(liveDb, 'live-user', 'live');
-      expect(() => swapDatabaseFromVerifiedBackup(liveDb, livePath, path.join(tmpDir, 'nope.db'))).toThrow(RestoreError);
+      let caught: unknown;
+      try {
+        swapDatabaseFromVerifiedBackup(liveDb, livePath, path.join(tmpDir, 'nope.db'));
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(RestoreError);
+      expect((caught as RestoreError).rollbackFailed).toBe(false);
       const user = liveDb
         .prepare('SELECT username FROM users WHERE id = ?')
         .get('live-user') as { username: string };

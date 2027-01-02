@@ -15,6 +15,12 @@
   outline: none;
 }
 
+.field input::placeholder,
+.field textarea::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
 .field input[type='date'],
 .field input[type='time'],
 .field input[type='datetime-local'] {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Hono } from 'hono';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { DatabaseSync } from 'node:sqlite';
 import {
   closeDatabase,
@@ -28,6 +28,7 @@ interface Harness {
   adminCookie: string;
   memberCookie: string;
   restoredEvents: Array<{ db: DatabaseSync; auth: AuthService }>;
+  fatalRestoreCount: () => number;
   setLiveDb: (db: DatabaseSync, auth: AuthService) => void;
 }
 
@@ -47,6 +48,7 @@ async function makeTestHarness(): Promise<Harness> {
   });
   const auth = createAuthService(db, { bootstrapToken: BOOTSTRAP_TOKEN, logger });
   const restoredEvents: Array<{ db: DatabaseSync; auth: AuthService }> = [];
+  let fatalRestoreCalls = 0;
   const deps: ServerDependencies = {
     config,
     db,
@@ -56,6 +58,9 @@ async function makeTestHarness(): Promise<Harness> {
     now: () => new Date('2026-12-29T12:00:00.000Z'),
     onDatabaseRestored: (newDb, newAuth) => {
       restoredEvents.push({ db: newDb, auth: newAuth });
+    },
+    onFatalRestoreFailure: () => {
+      fatalRestoreCalls += 1;
     },
   };
 
@@ -90,6 +95,7 @@ async function makeTestHarness(): Promise<Harness> {
     adminCookie: `${SESSION_COOKIE_NAME}=${adminLogin.sessionToken}`,
     memberCookie: `${SESSION_COOKIE_NAME}=${memberLogin.sessionToken}`,
     restoredEvents,
+    fatalRestoreCount: () => fatalRestoreCalls,
     setLiveDb: (newDb, newAuth) => {
       deps.db = newDb;
       deps.auth = newAuth;
@@ -203,6 +209,7 @@ describe('POST /api/admin/backup/restore/confirm', () => {
       expect(harness.deps.db !== oldDb).toBe(true);
       expect(harness.deps.auth !== oldAuth).toBe(true);
       expect(harness.restoredEvents.length).toBe(1);
+      expect(harness.fatalRestoreCount()).toBe(0);
       expect(harness.restoredEvents[0]?.db === harness.deps.db).toBe(true);
       expect(harness.restoredEvents[0]?.auth === harness.deps.auth).toBe(true);
       expect(harness.deps.auth.pruneExpiredSessions()).toBe(0);
@@ -256,6 +263,7 @@ describe('POST /api/admin/backup/restore/confirm', () => {
       expect(harness.deps.db !== oldDb).toBe(true);
       expect(harness.deps.auth !== oldAuth).toBe(true);
       expect(harness.restoredEvents.length).toBe(1);
+      expect(harness.fatalRestoreCount()).toBe(0);
       expect(harness.restoredEvents[0]?.db === harness.deps.db).toBe(true);
       expect(harness.restoredEvents[0]?.auth === harness.deps.auth).toBe(true);
       expect(harness.deps.auth.pruneExpiredSessions()).toBe(0);
@@ -266,6 +274,38 @@ describe('POST /api/admin/backup/restore/confirm', () => {
         .get('admin1') as { username: string } | undefined;
       expect(adminRow).toEqual({ username: 'admin1' });
     } finally {
+      cleanup(harness);
+    }
+  });
+
+  it('calls onFatalRestoreFailure once when both swap and rollback fail', async () => {
+    const harness = await makeTestHarness();
+    const realRenameSync = fs.renameSync;
+    try {
+      const inspect = await uploadBackup(harness.app, harness.adminCookie, makeValidBackupBytes(harness.tempDir));
+      const { restoreToken } = (await inspect.json()) as { restoreToken: string };
+      const livePath = harness.deps.config.dbPath;
+
+      vi.spyOn(fs, 'renameSync').mockImplementation((src, dest) => {
+        if (String(dest) === livePath) {
+          throw new Error('simulated rename failure');
+        }
+        return realRenameSync(src, dest);
+      });
+
+      const confirm = await harness.app.request('/api/admin/backup/restore/confirm', {
+        method: 'POST',
+        headers: { Origin: APP_ORIGIN, Cookie: harness.adminCookie, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ restoreToken, confirm: true }),
+      });
+      expect(confirm.status).toBe(500);
+      const body = (await confirm.json()) as { error: string; message: string };
+      expect(body.error).toBe('RESTORE_FAILED');
+      expect(body.message).toContain('automatic rollback failed');
+      expect(harness.fatalRestoreCount()).toBe(1);
+      expect(harness.restoredEvents.length).toBe(0);
+    } finally {
+      vi.restoreAllMocks();
       cleanup(harness);
     }
   });
