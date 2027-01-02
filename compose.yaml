@@ -1,8 +1,8 @@
 services:
   hivedocket:
     build: .
-    # Or pull pre-built multi-arch image: image: ghcr.io/selldur/hivedocket:1.5.0 (and remove build: .)
-    image: hivedocket:1.5.0
+    # Or pull pre-built multi-arch image: image: ghcr.io/selldur/hivedocket:2.0.0 (and remove build: .)
+    image: hivedocket:2.0.0
     restart: unless-stopped
     env_file: .env
     ports:

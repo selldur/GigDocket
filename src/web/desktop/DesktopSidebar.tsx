@@ -143,7 +143,7 @@ export function DesktopSidebar({
           onClick={() => onOpenImport('shift')}
         >
           <DownloadIcon />
-          <span>Import shifts…</span>
+          <span>Import Shifts…</span>
         </button>
         <button
           type="button"
@@ -151,7 +151,7 @@ export function DesktopSidebar({
           onClick={() => onOpenImport('expense')}
         >
           <DownloadIcon />
-          <span>Import expenses…</span>
+          <span>Import Expenses…</span>
         </button>
         <button
           type="button"
@@ -176,7 +176,7 @@ export function DesktopSidebar({
           onClick={onLogout}
         >
           <LogoutIcon />
-          <span>{confirmLogout ? 'Confirm Sign out' : 'Sign out'}</span>
+          <span>{confirmLogout ? 'Confirm Sign Out' : 'Sign Out'}</span>
         </button>
       </div>
     </aside>

@@ -56,19 +56,19 @@ export function HexGoalRing({
           strokeDasharray="100"
           strokeDashoffset={100 - clamped}
         />
-        {/* Micro route-pin accent above the percentage readout */}
+        {/* Micro route-pin accent centered cleanly above the percentage readout */}
         <path
-          d="M44.5 31.5 C44.5 29.8 47 29.8 47 31.5 C47 32.8 45.8 34 45.8 34 C45.8 34 44.5 32.8 44.5 31.5 Z"
+          d="M44.5 25 C44.5 23.3 47 23.3 47 25 C47 26.3 45.8 27.5 45.8 27.5 C45.8 27.5 44.5 26.3 44.5 25 Z"
           fill={strokeColor}
         />
         <path
-          d="M47 33.8 C49.5 34.4 51.5 31.5 53.5 32.2"
+          d="M47 27.3 C49.5 27.9 51.5 25 53.5 25.7"
           stroke={strokeColor}
           strokeWidth="1.4"
           strokeLinecap="round"
           strokeDasharray="1.8 1.8"
         />
-        <circle cx="54.2" cy="31.5" r="1.4" fill={strokeColor} />
+        <circle cx="54.2" cy="25" r="1.4" fill={strokeColor} />
       </svg>
 
       <div className="hex-goal-center">

@@ -1,9 +1,24 @@
 # Changelog
 
-All notable changes to **GigDocket** will be documented in this file.
+All notable changes to **HiveDocket** *(formerly GigDocket)* will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2027-01-01
+
+### Added
+- **HiveDocket Rebrand & UI Redesign (by SixCell Labs):** Full visual refresh built on the `#16181B` obsidian / `#F7F5F0` warm-paper palette, `#D98A1A` & `#F5B025` honey-gold accents (with WCAG AA `#8F5200` dark-honey text token on light surfaces), `#27A654` emerald positive states (`#1A763B` light text), hand-crafted hex-clipboard-bee app icon (`icon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`), cohesive hex iconography, honey-hex `HIVED[O]CKET` wordmark, and **`Summary` → `Hive`** tab label (`Shifts`, `Expenses`, `Analytics` unchanged).
+- **Hexagonal Goal Ring (Daily & Weekly):** Shared chamfered SVG `HexGoalRing` replacing the flat progress bar for **both** Daily (`Today`) and Weekly (`Week`) goals on Mobile and Desktop — transitions smoothly to emerald at `>= 100%`, honors `prefers-reduced-motion`, and returns `null` with zero work when goals are disabled.
+- **Zero-Breakage `v1.x → v2.0` Upgrade Bridges:** Automatic fallback to legacy `/data/gigdocket.db` (and `gigdocket.log`) when `DB_PATH` is unset, dual session cookie reading (`hivedocket_session` + `gigdocket_session`, both redacted in `scrubSensitiveText()`), automatic `localStorage` migration from `gigdocket_*` to `hivedocket_*`, guarded one-time IndexedDB offline queue migration (`gigdocket_offline_v1` → `hivedocket_offline_v1`), and Service Worker cache bump (`hivedocket-shell-v1`).
+- **`v6 → v13` Migration Proof:** Expanded end-to-end upgrade test (`tests/core/migration-v6-to-v13.test.ts`) verifying `import_presets` (v12 constraints, `trg_import_presets_updated` trigger, cascade delete) and `import_batches` (v13 record, descending list, per-batch undo preserving legacy v6 rows).
+
+### Fixed
+- **Backup Restore Edge Cases:** Rebind the reopened `DatabaseSync` handle via `RestoreError.recoveredDb` when rollback recovers from a failed swap; update `liveAuth` alongside `liveDb` inside `onDatabaseRestored` so the hourly session prune timer never touches a closed handle; clear stale local caches, re-verify session state, and refresh app data after a successful UI restore.
+- **WCAG AA Button Contrast & Token Hygiene:** Replaced hardcoded `#ffffff` on `.live-shift-end-btn` (which dropped to `2.76:1` on honey gold) with `var(--text-on-accent)` (`#16181B`, `6.44:1`), and removed remaining hardcoded hex colors outside `tokens.css`.
+
+### Changed
+- **Repository & Container Identity:** Updated package/container naming to `hivedocket` / `ghcr.io/selldur/hivedocket:2.0.0`, refreshed `README.md` (Mobile + Desktop screenshots) and `docs/self-hosting.md` (`client_max_body_size 55m` for 50 MB backup restores).
 
 ## [1.5.0] - 2027-01-01
 
