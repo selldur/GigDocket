@@ -150,6 +150,8 @@ export function createAdminBackupRoutes(deps: ServerDependencies): Hono<AppEnv> 
       if (err instanceof RestoreError) {
         if (err.recoveredDb) {
           rebindDatabase(deps, err.recoveredDb);
+        } else if (err.rollbackFailed) {
+          deps.onFatalRestoreFailure?.();
         }
         return c.json({ error: 'RESTORE_FAILED', message: err.message }, restoreErrorStatus(err));
       }

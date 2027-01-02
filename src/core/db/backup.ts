@@ -4,23 +4,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-/** Metadata, snapshot bytes, and cleanup handle for a verified SQLite snapshot file. */
-export interface DatabaseSnapshot {
+/** Metadata and cleanup handle for a verified on-disk SQLite snapshot (zero RAM buffering). */
+export interface DatabaseSnapshotFile {
   readonly filePath: string;
   readonly sizeBytes: number;
-  readonly sha256: string;
-  readonly bytes: Uint8Array<ArrayBuffer>;
   readonly cleanup: () => void;
 }
 
+/** Metadata, snapshot bytes, and cleanup handle for a verified SQLite snapshot file. */
+export interface DatabaseSnapshot extends DatabaseSnapshotFile {
+  readonly sha256: string;
+  readonly bytes: Uint8Array<ArrayBuffer>;
+}
+
 /**
- * Creates a consistent, integrity-verified SQLite snapshot via `VACUUM INTO`.
- * Caller must invoke `cleanup()` once finished reading `filePath`.
+ * Creates a consistent, integrity-verified on-disk SQLite snapshot via `VACUUM INTO`
+ * without buffering the file contents into memory.
+ * Caller must invoke `cleanup()` once finished with `filePath`.
  */
-export function createDatabaseSnapshot(
+export function createDatabaseSnapshotFile(
   db: DatabaseSync,
   dbPath: string,
-): DatabaseSnapshot {
+): DatabaseSnapshotFile {
   if (dbPath.includes('\0')) {
     throw new Error('Invalid database path');
   }
@@ -65,20 +70,45 @@ export function createDatabaseSnapshot(
     db.prepare('VACUUM INTO ?').run(resolvedTmpPath);
     verifySnapshotIntegrity(resolvedTmpPath);
 
-    const fileBytes = fs.readFileSync(resolvedTmpPath);
-    const sizeBytes = fileBytes.byteLength;
-    const sha256 = crypto.createHash('sha256').update(fileBytes).digest('hex');
-
+    const sizeBytes = fs.statSync(resolvedTmpPath).size;
     return {
       filePath: resolvedTmpPath,
       sizeBytes,
-      sha256,
-      bytes: new Uint8Array(fileBytes),
       cleanup,
     };
   } catch (err) {
     try {
       cleanup();
+    } catch {
+      // Preserve the original snapshot error if cleanup also fails.
+    }
+    throw err;
+  }
+}
+
+/**
+ * Creates a consistent, integrity-verified SQLite snapshot via `VACUUM INTO`
+ * and loads its bytes and SHA-256 digest for download responses.
+ * Caller must invoke `cleanup()` once finished reading `filePath`.
+ */
+export function createDatabaseSnapshot(
+  db: DatabaseSync,
+  dbPath: string,
+): DatabaseSnapshot {
+  const fileSnapshot = createDatabaseSnapshotFile(db, dbPath);
+  try {
+    const fileBytes = fs.readFileSync(fileSnapshot.filePath);
+    const sha256 = crypto.createHash('sha256').update(fileBytes).digest('hex');
+
+    return {
+      ...fileSnapshot,
+      sizeBytes: fileBytes.byteLength,
+      sha256,
+      bytes: new Uint8Array(fileBytes),
+    };
+  } catch (err) {
+    try {
+      fileSnapshot.cleanup();
     } catch {
       // Preserve the original snapshot error if cleanup also fails.
     }

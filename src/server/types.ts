@@ -48,4 +48,6 @@ export interface ServerDependencies {
   readonly readLastCrashLog?: () => string | null;
   /** Called after a successful restore so the entrypoint can swap its shutdown handle. */
   readonly onDatabaseRestored?: (newDb: DatabaseSync, newAuth: AuthService) => void;
+  /** Called when both restore and automatic rollback fail, leaving no live DB handle. */
+  readonly onFatalRestoreFailure?: () => void;
 }

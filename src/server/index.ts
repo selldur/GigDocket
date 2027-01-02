@@ -162,6 +162,8 @@ function startServer(): void {
     ? candidateStaticDir
     : undefined;
 
+  let shuttingDown = false;
+
   const app = createApp({
     config,
     db: liveDb,
@@ -174,6 +176,24 @@ function startServer(): void {
     onDatabaseRestored: (newDb, newAuth) => {
       liveDb = newDb;
       liveAuth = newAuth;
+    },
+    onFatalRestoreFailure: () => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      clearInterval(pruneTimer);
+      const fatalErr = new Error(
+        'Database restore and automatic rollback both failed; exiting for clean container restart',
+      );
+      logger.error('server', fatalErr.message);
+      writeCrashLogSync(resolveCrashLogPath(config.dbPath), fatalErr, {
+        extraSecrets,
+        hostnames: originHostnames.length > 0 ? originHostnames : undefined,
+      });
+      // Brief delay lets the HTTP 500 response flush to the admin client before exit.
+      const exitTimer = setTimeout(() => {
+        process.exit(1);
+      }, 150);
+      exitTimer.unref();
     },
     readLastCrashLog: () =>
       readLastCrashLogSync(
@@ -196,7 +216,6 @@ function startServer(): void {
     `HiveDocket v${APP_VERSION} listening on port ${config.port} (origin=${config.appOrigin})`,
   );
 
-  let shuttingDown = false;
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
