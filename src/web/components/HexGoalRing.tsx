@@ -76,7 +76,7 @@ export function HexGoalRing({
 
         {/* Two-pin S-curve route emblem centered above the percentage readout */}
         <g
-          transform="translate(70, 48) scale(0.78)"
+          transform="translate(70, 52) scale(0.80)"
           fill="none"
           stroke={strokeColor}
           strokeWidth="2.3"
@@ -117,7 +117,6 @@ export function HexGoalRing({
         <span className={`hex-goal-pct tabular ${reached ? 'reached' : ''}`}>
           {rawPercent}%
         </span>
-        <span className="hex-goal-sub">{label}</span>
       </div>
     </div>
   );
