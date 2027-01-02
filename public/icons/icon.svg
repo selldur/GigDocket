@@ -1,51 +1,128 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
   <defs>
-    <linearGradient id="gd-bg" x1="16" y1="4" x2="112" y2="124" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#1A94FF" />
-      <stop offset="52%" stop-color="#007AFF" />
-      <stop offset="100%" stop-color="#0051CC" />
+    <linearGradient id="hd-sq-bg" x1="0" y1="0" x2="0" y2="128" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1D21" />
+      <stop offset="100%" stop-color="#131619" />
     </linearGradient>
-    <radialGradient id="gd-sheen" cx="38%" cy="18%" r="72%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.28" />
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
-    </radialGradient>
+    <linearGradient id="hd-facet-tl" x1="22" y1="40" x2="64" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DD8D18" />
+      <stop offset="100%" stop-color="#F2AA23" />
+    </linearGradient>
+    <linearGradient id="hd-facet-tr" x1="64" y1="16" x2="105.6" y2="40" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F8BC2E" />
+      <stop offset="100%" stop-color="#EDA11E" />
+    </linearGradient>
+    <linearGradient id="hd-facet-l" x1="22.4" y1="40" x2="22.4" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#D27F13" />
+      <stop offset="100%" stop-color="#DF9019" />
+    </linearGradient>
+    <linearGradient id="hd-facet-r" x1="105.6" y1="40" x2="105.6" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F6B427" />
+      <stop offset="100%" stop-color="#E3951B" />
+    </linearGradient>
+    <linearGradient id="hd-facet-bl" x1="22.4" y1="88" x2="64" y2="112" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DC8D18" />
+      <stop offset="100%" stop-color="#F0A21E" />
+    </linearGradient>
+    <linearGradient id="hd-facet-br" x1="64" y1="112" x2="105.6" y2="88" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7B72A" />
+      <stop offset="100%" stop-color="#E5981B" />
+    </linearGradient>
+    <linearGradient id="hd-clip-grad" x1="50" y1="31" x2="76" y2="47" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F7B82C" />
+      <stop offset="100%" stop-color="#DF9019" />
+    </linearGradient>
   </defs>
 
-  <g id="bg-squircle">
-    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#gd-bg)" />
-    <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#gd-sheen)" />
-    <rect x="4.75" y="4.75" width="118.5" height="118.5" rx="27.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.5" />
+  <g id="hd-squircle">
+    <rect x="4" y="4" width="120" height="120" rx="29" ry="29" fill="url(#hd-sq-bg)" />
+    <rect x="4.6" y="4.6" width="118.8" height="118.8" rx="28.4" ry="28.4" fill="none" stroke="#F7F5F0" stroke-opacity="0.06" stroke-width="1.2" />
   </g>
 
-  <g id="dial-track">
-    <path
-      d="M37.13 90.87 A38 38 0 1 1 90.87 90.87"
+  <g id="hd-hex-facets">
+    <polygon points="22.4,40 32.0,45.5 32.0,82.5 22.4,88" fill="url(#hd-facet-l)" />
+    <polygon points="22.4,88 32.0,82.5 64,101 64,112" fill="url(#hd-facet-bl)" />
+    <polygon points="64,112 64,101 96.0,82.5 105.6,88" fill="url(#hd-facet-br)" />
+    <polygon points="105.6,88 96.0,82.5 96.0,45.5 105.6,40" fill="url(#hd-facet-r)" />
+    <polygon points="105.6,40 96.0,45.5 64,27 64,16" fill="url(#hd-facet-tr)" />
+    <polygon points="64,16 64,27 32.0,45.5 22.4,40" fill="url(#hd-facet-tl)" />
+    <polygon
+      points="64,17 104.7,40.5 104.7,87.5 64,111 23.3,87.5 23.3,40.5"
       fill="none"
-      stroke="#FFFFFF"
-      stroke-opacity="0.24"
-      stroke-width="11"
+      stroke="#EEA522"
+      stroke-opacity="0.28"
+      stroke-width="2"
+      stroke-linejoin="round"
+    />
+    <line x1="22.4" y1="40" x2="32.0" y2="45.5" stroke="#16181B" stroke-opacity="0.18" stroke-width="0.9" />
+    <line x1="22.4" y1="88" x2="32.0" y2="82.5" stroke="#16181B" stroke-opacity="0.22" stroke-width="0.9" />
+    <line x1="64" y1="101" x2="64" y2="112" stroke="#16181B" stroke-opacity="0.18" stroke-width="0.9" />
+    <line x1="105.6" y1="88" x2="96.0" y2="82.5" stroke="#16181B" stroke-opacity="0.15" stroke-width="0.9" />
+    <line x1="105.6" y1="40" x2="96.0" y2="45.5" stroke="#16181B" stroke-opacity="0.15" stroke-width="0.9" />
+    <line x1="64" y1="16" x2="64" y2="27" stroke="#FAD97A" stroke-opacity="0.32" stroke-width="0.9" />
+  </g>
+
+  <g id="hd-clipboard" transform="translate(-2.5, 0)">
+    <path
+      d="M52 43 H48.5 A5.5 5.5 0 0 0 43 48.5 V82.5 A5.5 5.5 0 0 0 48.5 88 H71.5 L83 76.5 V48.5 A5.5 5.5 0 0 0 77.5 43 H74"
+      fill="#16181B"
+      stroke="#E89D1D"
+      stroke-width="3.6"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M71.5 88 L71.5 79.5 A3.2 3.2 0 0 1 74.7 76.3 L83 76.3 Z"
+      fill="#F7F5F0"
+    />
+    <path
+      d="M71.5 88 L83 76.3"
+      fill="none"
+      stroke="#D98A1A"
+      stroke-width="1.8"
       stroke-linecap="round"
     />
-  </g>
-
-  <g id="dial-arc">
     <path
-      d="M37.13 90.87 A38 38 0 1 1 96.91 45.00"
-      fill="none"
-      stroke="#FFFFFF"
-      stroke-width="11"
-      stroke-linecap="round"
+      d="M54 45.5 V41 A2.4 2.4 0 0 1 56.4 38.6 H58.2 A5.2 5.2 0 0 1 67.8 38.6 H69.6 A2.4 2.4 0 0 1 72 41 V45.5 A2.2 2.2 0 0 1 69.8 47.7 H56.2 A2.2 2.2 0 0 1 54 45.5 Z"
+      fill="url(#hd-clip-grad)"
     />
+    <circle cx="63" cy="39.2" r="2.6" fill="#16181B" />
+
+    <path d="M48.5 56.5 L51.4 59.4 L56.4 54.0" fill="none" stroke="#F0A520" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" />
+    <line x1="61.2" y1="54.5" x2="76.2" y2="54.5" stroke="#F7F5F0" stroke-width="2.9" stroke-linecap="round" />
+    <line x1="61.2" y1="59.3" x2="70.2" y2="59.3" stroke="#F7F5F0" stroke-width="2.9" stroke-linecap="round" />
+
+    <path d="M48.5 67.5 L51.4 70.4 L56.4 65.0" fill="none" stroke="#F0A520" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" />
+    <line x1="61.2" y1="65.5" x2="76.2" y2="65.5" stroke="#F7F5F0" stroke-width="2.9" stroke-linecap="round" />
+    <line x1="61.2" y1="70.3" x2="71.2" y2="70.3" stroke="#F7F5F0" stroke-width="2.9" stroke-linecap="round" />
+
+    <path d="M48.5 78.5 L51.4 81.4 L56.4 76.0" fill="none" stroke="#F0A520" stroke-width="3.1" stroke-linecap="round" stroke-linejoin="round" />
+    <line x1="61.2" y1="76.5" x2="68.5" y2="76.5" stroke="#F7F5F0" stroke-width="2.9" stroke-linecap="round" />
+    <line x1="61.2" y1="81.3" x2="66.5" y2="81.3" stroke="#F7F5F0" stroke-width="2.9" stroke-linecap="round" />
   </g>
 
-  <g id="needle">
-    <line x1="64" y1="64" x2="83.05" y2="53.00" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" />
-    <circle cx="64" cy="64" r="9" fill="#FFFFFF" />
-    <circle cx="64" cy="64" r="4" fill="#0058D6" />
-  </g>
+  <g id="hd-bee" transform="translate(100, 61) rotate(34) scale(0.95)">
+    <g fill="#16181B">
+      <ellipse cx="0" cy="4.2" rx="9.8" ry="14.6" />
+      <ellipse cx="-10.5" cy="-4.5" rx="10.2" ry="6" transform="rotate(24 -10.5 -4.5)" />
+      <ellipse cx="-9.5" cy="1.8" rx="7.8" ry="4.4" transform="rotate(6 -9.5 1.8)" />
+      <ellipse cx="10.5" cy="-4.5" rx="10.2" ry="6" transform="rotate(-24 10.5 -4.5)" />
+      <ellipse cx="9.5" cy="1.8" rx="7.8" ry="4.4" transform="rotate(-6 9.5 1.8)" />
+      <circle cx="0" cy="-9.5" r="7" />
+    </g>
 
-  <g id="live-dot">
-    <circle cx="64" cy="96" r="8.5" fill="#0058D6" />
-    <circle cx="64" cy="96" r="6" fill="#34C759" />
+    <path d="M-3 -3.5 C-10.5 -10.5 -18.5 -8.5 -19 -2.5 C-19.3 0.8 -13.5 1.8 -3 -1.2 Z" fill="#F7F5F0" />
+    <path d="M-3.5 -0.2 C-10 0.2 -15 2.5 -14.2 5.4 C-13.6 7.4 -9 6.2 -3.2 2.4 Z" fill="#EFECE4" />
+
+    <path d="M3 -3.5 C10.5 -10.5 18.5 -8.5 19 -2.5 C19.3 0.8 13.5 1.8 3 -1.2 Z" fill="#F7F5F0" />
+    <path d="M3.5 -0.2 C10 0.2 15 2.5 14.2 5.4 C13.6 7.4 9 6.2 3.2 2.4 Z" fill="#EFECE4" />
+
+    <path d="M0 -3 C5.8 -3 7.8 3.2 6.8 9.2 C5.8 14.6 2.8 17.6 0 18.8 C-2.8 17.6 -5.8 14.6 -6.8 9.2 C-7.8 3.2 -5.8 -3 0 -3 Z" fill="#F3AB22" />
+    <rect x="-7.6" y="1.6" width="15.2" height="3.2" fill="#16181B" />
+    <rect x="-7.2" y="8.4" width="14.4" height="3.2" fill="#16181B" />
+
+    <circle cx="0" cy="-9.2" r="4.8" fill="#F5B025" />
+    <path d="M-2.2 -13.2 C-3.2 -16.8 -5.4 -18.2 -6.8 -18.2" fill="none" stroke="#F5B025" stroke-width="1.9" stroke-linecap="round" />
+    <path d="M2.2 -13.2 C3.2 -16.8 5.4 -18.2 6.8 -18.2" fill="none" stroke="#F5B025" stroke-width="1.9" stroke-linecap="round" />
   </g>
 </svg>

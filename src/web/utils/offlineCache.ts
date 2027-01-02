@@ -1,7 +1,11 @@
 import type { ActiveShift, Expense, PeriodSummary, Shift } from '../api/types.js';
 
-const ACTIVE_SHIFT_PREFIX = 'gigdocket_active_shift_v1:';
-const TODAY_CACHE_PREFIX = 'gigdocket_today_cache_v1:';
+import { readMigratedStorage, removeMigratedStorage } from './storageMigration.js';
+
+const ACTIVE_SHIFT_PREFIX = 'hivedocket_active_shift_v1:';
+const LEGACY_ACTIVE_SHIFT_PREFIX = 'gigdocket_active_shift_v1:';
+const TODAY_CACHE_PREFIX = 'hivedocket_today_cache_v1:';
+const LEGACY_TODAY_CACHE_PREFIX = 'gigdocket_today_cache_v1:';
 
 /** Cached snapshot of a Today tab period view for cold-offline resilience. */
 export interface CachedPeriodView {
@@ -32,7 +36,11 @@ export function loadCachedActiveShift(userId: string): ActiveShift | null {
   const storage = getStorage();
   if (!storage || !userId) return null;
   try {
-    const raw = storage.getItem(buildActiveShiftKey(userId));
+    const raw = readMigratedStorage(
+      storage,
+      buildActiveShiftKey(userId),
+      buildLegacyActiveShiftKey(userId),
+    );
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ActiveShift>;
     if (
@@ -67,11 +75,11 @@ export function loadCachedActiveShift(userId: string): ActiveShift | null {
 export function clearCachedActiveShift(userId: string): void {
   const storage = getStorage();
   if (!storage || !userId) return;
-  try {
-    storage.removeItem(buildActiveShiftKey(userId));
-  } catch {
-    // Ignore restricted storage errors.
-  }
+  removeMigratedStorage(
+    storage,
+    buildActiveShiftKey(userId),
+    buildLegacyActiveShiftKey(userId),
+  );
 }
 
 /** Persist a Today tab period snapshot for offline fallback display. */
@@ -98,7 +106,11 @@ export function loadCachedPeriodView(
   const storage = getStorage();
   if (!storage || !userId || !period) return null;
   try {
-    const raw = storage.getItem(buildPeriodKey(userId, period));
+    const raw = readMigratedStorage(
+      storage,
+      buildPeriodKey(userId, period),
+      buildLegacyPeriodKey(userId, period),
+    );
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<CachedPeriodView>;
     if (
@@ -120,12 +132,16 @@ export function loadCachedPeriodView(
 export function clearCachedPeriodViews(userId: string): void {
   const storage = getStorage();
   if (!storage || !userId) return;
-  const prefix = `${TODAY_CACHE_PREFIX}${encodeURIComponent(userId)}:`;
+  const encodedUser = encodeURIComponent(userId);
+  const prefixes = [
+    `${TODAY_CACHE_PREFIX}${encodedUser}:`,
+    `${LEGACY_TODAY_CACHE_PREFIX}${encodedUser}:`,
+  ];
   try {
     const keysToRemove: string[] = [];
     for (let i = 0; i < storage.length; i += 1) {
       const key = storage.key(i);
-      if (key && key.startsWith(prefix)) {
+      if (key && prefixes.some((prefix) => key.startsWith(prefix))) {
         keysToRemove.push(key);
       }
     }
@@ -141,8 +157,16 @@ function buildActiveShiftKey(userId: string): string {
   return `${ACTIVE_SHIFT_PREFIX}${encodeURIComponent(userId)}`;
 }
 
+function buildLegacyActiveShiftKey(userId: string): string {
+  return `${LEGACY_ACTIVE_SHIFT_PREFIX}${encodeURIComponent(userId)}`;
+}
+
 function buildPeriodKey(userId: string, period: string): string {
   return `${TODAY_CACHE_PREFIX}${encodeURIComponent(userId)}:${encodeURIComponent(period)}`;
+}
+
+function buildLegacyPeriodKey(userId: string, period: string): string {
+  return `${LEGACY_TODAY_CACHE_PREFIX}${encodeURIComponent(userId)}:${encodeURIComponent(period)}`;
 }
 
 function getStorage(): Storage | null {

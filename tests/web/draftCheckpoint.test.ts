@@ -58,7 +58,7 @@ describe('draftCheckpoint', () => {
   });
 
   it('purges corrupt JSON envelopes safely', () => {
-    const key = 'gigdocket_draft_v1:user-1:bad';
+    const key = 'hivedocket_draft_v1:user-1:bad';
     globalThis.localStorage.setItem(key, '{not-json');
     expect(loadDraft('user-1', 'bad')).toBeNull();
     expect(globalThis.localStorage.getItem(key)).toBeNull();

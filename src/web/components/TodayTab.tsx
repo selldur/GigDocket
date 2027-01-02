@@ -42,8 +42,12 @@ import { TodaySecondaryTools } from './TodaySecondaryTools.js';
 
 type PeriodKey = 'today' | 'week' | 'month' | 'ytd' | 'all';
 
-const IRS_ENABLED_KEY = 'gigdocket_irs_enabled';
-const IRS_RATE_KEY = 'gigdocket_irs_rate_cents';
+import { readMigratedStorage } from '../utils/storageMigration.js';
+
+const IRS_ENABLED_KEY = 'hivedocket_irs_enabled';
+const LEGACY_IRS_ENABLED_KEY = 'gigdocket_irs_enabled';
+const IRS_RATE_KEY = 'hivedocket_irs_rate_cents';
+const LEGACY_IRS_RATE_KEY = 'gigdocket_irs_rate_cents';
 
 const PERIOD_OPTIONS: readonly { readonly key: PeriodKey; readonly label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -80,9 +84,11 @@ export function TodayTab({
   const [showingCached, setShowingCached] = useState(false);
   const requestSeqRef = useRef(0);
 
-  const [irsEnabled, setIrsEnabled] = useState(() => readStorageBoolean(IRS_ENABLED_KEY));
+  const [irsEnabled, setIrsEnabled] = useState(() =>
+    readStorageBoolean(IRS_ENABLED_KEY, LEGACY_IRS_ENABLED_KEY),
+  );
   const [irsRateCents, setIrsRateCents] = useState(() =>
-    readStoragePositiveInt(IRS_RATE_KEY, DEFAULT_IRS_RATE_CENTS),
+    readStoragePositiveInt(IRS_RATE_KEY, LEGACY_IRS_RATE_KEY, DEFAULT_IRS_RATE_CENTS),
   );
   const [preferences, setPreferences] = useState<UserPreferences>(() =>
     loadCachedPreferences(userId),
@@ -422,17 +428,21 @@ function getPeriodParams(
   return {};
 }
 
-function readStorageBoolean(key: string): boolean {
+function readStorageBoolean(key: string, legacyKey: string): boolean {
   try {
-    return window.localStorage.getItem(key) === 'true';
+    return readMigratedStorage(window.localStorage, key, legacyKey) === 'true';
   } catch {
     return false;
   }
 }
 
-function readStoragePositiveInt(key: string, fallback: number): number {
+function readStoragePositiveInt(
+  key: string,
+  legacyKey: string,
+  fallback: number,
+): number {
   try {
-    const saved = Number(window.localStorage.getItem(key));
+    const saved = Number(readMigratedStorage(window.localStorage, key, legacyKey));
     return Number.isInteger(saved) && saved > 0 ? saved : fallback;
   } catch {
     return fallback;

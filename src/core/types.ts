@@ -1,7 +1,10 @@
-/** Canonical cookie name used for server-side GigDocket sessions. */
-export const SESSION_COOKIE_NAME = 'gigdocket_session';
+/** Canonical cookie name used for server-side HiveDocket sessions. */
+export const SESSION_COOKIE_NAME = 'hivedocket_session';
 
-/** Role assigned to an invite-only GigDocket account. */
+/** Legacy cookie name accepted during seamless GigDocket → HiveDocket upgrades. */
+export const LEGACY_SESSION_COOKIE_NAME = 'gigdocket_session';
+
+/** Role assigned to an invite-only HiveDocket account. */
 export type UserRole = 'admin' | 'member';
 
 /** Public-safe user projection with passwordHash stripped. */

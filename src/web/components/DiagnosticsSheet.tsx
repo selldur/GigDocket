@@ -153,7 +153,7 @@ export function DiagnosticsSheet({
   function handleSave() {
     if (!jsonBundle) return;
     const blob = new Blob([jsonBundle], { type: 'application/json' });
-    triggerBlobDownload(blob, `gigdocket-diagnostics-${todayIsoDate()}.json`);
+    triggerBlobDownload(blob, `hivedocket-diagnostics-${todayIsoDate()}.json`);
   }
 
   const corruptCount = diag?.corruptFileCount ?? 0;

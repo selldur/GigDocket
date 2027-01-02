@@ -101,7 +101,7 @@ describe('GET /api/admin/backup', () => {
       expect(okRes.status).toBe(200);
       expect(okRes.headers.get('content-type')).toBe('application/octet-stream');
       expect(okRes.headers.get('content-disposition')).toBe(
-        'attachment; filename="gigdocket-backup-2026-12-29.db"',
+        'attachment; filename="hivedocket-backup-2026-12-29.db"',
       );
       expect(okRes.headers.get('cache-control')).toBe('no-store');
       expect(okRes.headers.get('x-content-type-options')).toBe('nosniff');

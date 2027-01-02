@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import {
@@ -28,6 +29,17 @@ function restoreErrorResponse(c: Context<AppEnv>, err: RestoreError): Response {
   return c.json({ error: 'RESTORE_REJECTED', message: err.message }, restoreErrorStatus(err));
 }
 
+/** Rebinds deps.db, deps.auth, and notifies the entrypoint so timers/shutdown stay live. */
+function rebindDatabase(deps: ServerDependencies, newDb: DatabaseSync): void {
+  const newAuth = createAuthService(newDb, {
+    bootstrapToken: deps.config.inviteBootstrapToken,
+    logger: deps.logger,
+  });
+  deps.db = newDb;
+  deps.auth = newAuth;
+  deps.onDatabaseRestored?.(newDb, newAuth);
+}
+
 /** Creates the admin-only backup download and verified restore routes under `/api/admin/backup`. */
 export function createAdminBackupRoutes(deps: ServerDependencies): Hono<AppEnv> {
   const routes = new Hono<AppEnv>();
@@ -37,7 +49,7 @@ export function createAdminBackupRoutes(deps: ServerDependencies): Hono<AppEnv> 
   routes.get('/admin/backup', requireAuth, requireAdmin, (c) => {
     const now = deps.now ? deps.now() : new Date();
     const dateStamp = now.toISOString().slice(0, 10);
-    const filename = `gigdocket-backup-${dateStamp}.db`;
+    const filename = `hivedocket-backup-${dateStamp}.db`;
 
     const snapshot = createDatabaseSnapshot(deps.db, deps.config.dbPath);
     try {
@@ -136,18 +148,15 @@ export function createAdminBackupRoutes(deps: ServerDependencies): Hono<AppEnv> 
       swap = swapDatabaseFromVerifiedBackup(deps.db, deps.config.dbPath, pending.tempFilePath, deps.logger);
     } catch (err) {
       if (err instanceof RestoreError) {
+        if (err.recoveredDb) {
+          rebindDatabase(deps, err.recoveredDb);
+        }
         return c.json({ error: 'RESTORE_FAILED', message: err.message }, restoreErrorStatus(err));
       }
       throw err;
     }
 
-    const newAuth = createAuthService(swap.db, {
-      bootstrapToken: deps.config.inviteBootstrapToken,
-      logger: deps.logger,
-    });
-    deps.db = swap.db;
-    deps.auth = newAuth;
-    deps.onDatabaseRestored?.(swap.db, newAuth);
+    rebindDatabase(deps, swap.db);
 
     deps.logger.info(
       'admin',

@@ -1,13 +1,13 @@
-const CACHE_NAME = 'gigdocket-shell-v2';
+const CACHE_NAME = 'hivedocket-shell-v2';
 const SHELL_URLS = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
-  '/icons/icon.svg',
-  '/icons/apple-touch-icon.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
+  '/icons/icon.svg?v=2',
+  '/icons/apple-touch-icon.png?v=2',
+  '/icons/icon-192.png?v=2',
+  '/icons/icon-512.png?v=2',
+  '/icons/icon-maskable-512.png?v=2',
 ];
 
 self.addEventListener('install', (event) => {
@@ -91,7 +91,7 @@ self.addEventListener('fetch', (event) => {
             (await caches.match('/index.html')) || (await caches.match('/'));
           return (
             cached ||
-            new Response('GigDocket is offline. Reopen once connected.', {
+            new Response('HiveDocket is offline. Reopen once connected.', {
               status: 503,
               headers: { 'Content-Type': 'text/plain; charset=utf-8' },
             })

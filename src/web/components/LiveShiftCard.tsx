@@ -83,15 +83,16 @@ export function LiveShiftCard({
     if (discardTimerRef.current !== null) window.clearTimeout(discardTimerRef.current);
   }, []);
 
+  const startedAt = activeShift?.startedAt ?? null;
   useEffect(() => {
-    if (!activeShift) {
+    if (!startedAt) {
       setConfirmDiscard(false);
       return;
     }
     setNowMs(Date.now());
     const id = window.setInterval(() => setNowMs(Date.now()), 15_000);
     return () => window.clearInterval(id);
-  }, [activeShift]);
+  }, [startedAt]);
 
   useEffect(() => {
     if (activeShift?.notes) {

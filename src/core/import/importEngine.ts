@@ -222,7 +222,7 @@ export function previewImport(
     if (m.errors.length === 0) {
       if (existing.has(m.duplicateKey)) {
         duplicate = true;
-        duplicateReason = 'Already in GigDocket';
+        duplicateReason = 'Already in HiveDocket';
       } else if (seenInFile.has(m.duplicateKey)) {
         duplicate = true;
         duplicateReason = 'Duplicate row in file';

@@ -233,7 +233,7 @@ export function DesktopShiftsView({
   function handleBulkExport() {
     const chosen = visible.filter((s) => selectedIds.has(s.id));
     if (chosen.length === 0) return;
-    triggerCsvDownload('gigdocket-shifts-selected.csv', buildShiftsCsv(chosen));
+    triggerCsvDownload('hivedocket-shifts-selected.csv', buildShiftsCsv(chosen));
     onChanged(`Exported ${chosen.length} shift(s) to CSV.`);
   }
 

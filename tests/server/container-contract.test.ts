@@ -21,7 +21,7 @@ describe('Container hardening & icon asset contracts', () => {
   });
 
   it('hardens compose.yaml and aligns image tag with package.json version', () => {
-    expect(compose).toContain(`image: gigdocket:${pkg.version}`);
+    expect(compose).toContain(`image: hivedocket:${pkg.version}`);
     expect(compose).toContain('127.0.0.1:3000:3000');
     expect(compose).toContain('read_only: true');
     expect(compose).toContain('cap_drop:');

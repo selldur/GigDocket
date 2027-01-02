@@ -26,7 +26,7 @@ describe('createDatabaseSnapshot', () => {
       const snapshot = createDatabaseSnapshot(db, dbPath);
       expect(path.dirname(snapshot.filePath)).toBe(tempDir);
       expect(path.basename(snapshot.filePath)).toMatch(
-        /^\.gigdocket-backup-[0-9a-f-]+\.db$/,
+        /^\.hivedocket-backup-[0-9a-f-]+\.db$/,
       );
       expect(fs.existsSync(snapshot.filePath)).toBe(true);
       expect(snapshot.sha256).toMatch(/^[0-9a-f]{64}$/);

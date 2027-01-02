@@ -40,7 +40,7 @@ export function AuthScreen({ needsBootstrap, onAuthenticated }: AuthScreenProps)
           password,
           bootstrapToken: token.trim(),
         });
-        onAuthenticated(res.user, 'Admin account created. Welcome to GigDocket.');
+        onAuthenticated(res.user, 'Admin account created. Welcome to HiveDocket.');
         return;
       }
 
@@ -64,7 +64,7 @@ export function AuthScreen({ needsBootstrap, onAuthenticated }: AuthScreenProps)
       setError(
         err instanceof ApiError
           ? err.message
-          : 'Could not reach GigDocket server. Please try again.',
+          : 'Could not reach HiveDocket server. Please try again.',
       );
     } finally {
       setSubmitting(false);
@@ -74,12 +74,32 @@ export function AuthScreen({ needsBootstrap, onAuthenticated }: AuthScreenProps)
   return (
     <main className="auth-wrap">
       <div className="auth-header">
-        <img src="/icons/icon.svg" alt="GigDocket" />
-        <h1 className="page-title">GigDocket</h1>
-        <p className="muted" style={{ margin: 0 }}>
+        <img src="/icons/icon.svg?v=2" alt="HiveDocket" />
+        <h1 className="page-title wordmark" aria-label="HiveDocket">
+          HIVED
+          <svg
+            className="wordmark-hex"
+            width="20"
+            height="22"
+            viewBox="0 0 24 26"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M12 1.5L22.5 7.5V18.5L12 24.5L1.5 18.5V7.5L12 1.5Z"
+              fill="var(--accent-soft)"
+              stroke="var(--accent)"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            />
+            <circle cx="12" cy="13" r="3" fill="var(--accent)" />
+          </svg>
+          CKET
+        </h1>
+        <p className="muted wordmark-sub" style={{ margin: 0 }}>
           {needsBootstrap
             ? 'Initial admin setup using your bootstrap token.'
-            : 'Invite-only shift, mileage, and expense tracker.'}
+            : 'Gig, mileage & income tracker · by SixCell Labs'}
         </p>
       </div>
 

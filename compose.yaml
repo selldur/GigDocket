@@ -1,14 +1,14 @@
 services:
-  gigdocket:
+  hivedocket:
     build: .
-    # Or pull pre-built multi-arch image: image: ghcr.io/selldur/gigdocket:1.5.0 (and remove build: .)
-    image: gigdocket:1.5.0
+    # Or pull pre-built multi-arch image: image: ghcr.io/selldur/hivedocket:2.0.0 (and remove build: .)
+    image: hivedocket:2.0.0
     restart: unless-stopped
     env_file: .env
     ports:
       - "127.0.0.1:3000:3000"
     volumes:
-      - gigdocket_data:/data
+      - hivedocket_data:/data
     read_only: true
     cap_drop:
       - ALL
@@ -30,4 +30,4 @@ services:
       retries: 3
 
 volumes:
-  gigdocket_data:
+  hivedocket_data:

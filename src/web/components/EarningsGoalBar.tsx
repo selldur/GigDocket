@@ -1,6 +1,7 @@
 import { computeGoalProgress } from '../../core/goals.js';
 import type { PeriodSummary, UserPreferences } from '../api/types.js';
 import { formatCents } from '../utils/format.js';
+import { HexGoalRing } from './HexGoalRing.js';
 
 interface EarningsGoalBarProps {
   readonly period: 'today' | 'week' | 'month' | 'ytd' | 'all';
@@ -9,8 +10,9 @@ interface EarningsGoalBarProps {
 }
 
 /**
- * Quiet progress bar displayed on `Today` and `Week` views when enabled.
- * Fast-returns `null` with zero DOM/work when disabled or outside supported periods.
+ * Hexagonal goal progress card displayed on both `Today` (Daily Goal) and
+ * `Week` (Weekly Goal) views when enabled. Fast-returns `null` with zero
+ * DOM/work when disabled or outside supported periods.
  */
 export function EarningsGoalBar({
   period,
@@ -39,6 +41,7 @@ export function EarningsGoalBar({
   }
 
   const periodLabel = period === 'today' ? 'Daily Goal' : 'Weekly Goal';
+  const ringLabel = period === 'today' ? 'DAILY GOAL' : 'WEEKLY GOAL';
   const basisLabel = preferences.goalBasis === 'net' ? 'Net' : 'Income';
 
   return (
@@ -46,31 +49,26 @@ export function EarningsGoalBar({
       className="surface goal-bar-card"
       aria-label={`${periodLabel} progress`}
     >
-      <div className="goal-bar-header">
-        <span className="goal-bar-label">
-          {periodLabel} · {basisLabel}
-        </span>
+      <HexGoalRing
+        label={ringLabel}
+        barPercent={progress.barPercent}
+        rawPercent={progress.rawPercent}
+        reached={progress.reached}
+      />
+
+      <div className="goal-ring-meta">
+        <div className="goal-bar-header">
+          <span className="goal-bar-label">{periodLabel}</span>
+          <span className={`goal-bar-basis ${progress.reached ? 'reached' : ''}`}>
+            {basisLabel}
+          </span>
+        </div>
+
         <span className="goal-bar-numbers tabular">
           {formatCents(progress.currentCents)} /{' '}
           {formatCents(progress.targetCents)}
         </span>
-      </div>
 
-      <div
-        className="goal-bar-track"
-        role="progressbar"
-        aria-label={`${periodLabel} (${basisLabel})`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={progress.barPercent}
-      >
-        <div
-          className={`goal-bar-fill ${progress.reached ? 'reached' : ''}`}
-          style={{ width: `${progress.barPercent}%` }}
-        />
-      </div>
-
-      <div className="goal-bar-footer">
         <span
           className={`goal-bar-status tabular ${progress.reached ? 'reached' : ''}`}
         >
@@ -78,7 +76,6 @@ export function EarningsGoalBar({
             ? `Goal reached (+${formatCents(progress.overCents)})`
             : `${formatCents(progress.remainingCents)} left to reach goal`}
         </span>
-        <span className="goal-bar-pct tabular">{progress.rawPercent}%</span>
       </div>
     </section>
   );

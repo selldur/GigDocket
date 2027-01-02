@@ -12,7 +12,7 @@ const TRUNCATION_SUFFIX = '\n...[truncated]\n';
 /** Resolves the persistent `last-crash.log` path alongside `dbPath`. */
 export function resolveCrashLogPath(dbPath: string): string {
   if (dbPath === ':memory:') {
-    return path.join(os.tmpdir(), 'gigdocket-last-crash.log');
+    return path.join(os.tmpdir(), 'hivedocket-last-crash.log');
   }
   return path.join(path.dirname(path.resolve(dbPath)), 'last-crash.log');
 }

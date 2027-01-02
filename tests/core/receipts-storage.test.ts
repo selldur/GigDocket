@@ -63,7 +63,7 @@ describe('Receipt file storage, lexical traversal, and symlink guards', () => {
     const root = resolveReceiptRoot('/data/gigdocket.db');
     expect(root).toBe('/data/receipts');
     expect(resolveReceiptRoot(':memory:')).toBe(
-      path.join(os.tmpdir(), 'gigdocket-receipts'),
+      path.join(os.tmpdir(), 'hivedocket-receipts'),
     );
 
     const safe = resolveSafeReceiptPath(root, 'user-1/receipt-1.jpg');

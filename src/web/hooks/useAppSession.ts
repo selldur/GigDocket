@@ -71,7 +71,7 @@ export function useAppSession(): UseAppSessionResult {
       setAuthLoadError(
         err instanceof Error
           ? err.message
-          : 'Unable to reach the GigDocket server.',
+          : 'Unable to reach the HiveDocket server.',
       );
     } finally {
       setCheckingAuth(false);

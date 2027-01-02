@@ -6,11 +6,16 @@ import { triggerBlobDownload } from '../utils/format.js';
 
 interface AdminBackupSectionProps {
   readonly onToast: (message: string) => void;
+  readonly onDatabaseRestored: () => Promise<void>;
 }
 
 /** Admin-only section for downloading a verified SQLite snapshot and restoring from one. */
-export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
-  const [busy, setBusy] = useState(false);
+export function AdminBackupSection({
+  onToast,
+  onDatabaseRestored,
+}: AdminBackupSectionProps) {
+  const [downloading, setDownloading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pendingRestore, setPendingRestore] = useState<RestoreInspectResult | null>(null);
   const [restoring, setRestoring] = useState(false);
@@ -18,7 +23,7 @@ export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   async function handleDownloadBackup() {
-    setBusy(true);
+    setDownloading(true);
     setError(null);
     try {
       const { blob, filename } = await api.downloadAdminBackup();
@@ -31,13 +36,13 @@ export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
           : 'Unable to download database backup.',
       );
     } finally {
-      setBusy(false);
+      setDownloading(false);
     }
   }
 
   async function handleRestoreFile(file: File | undefined) {
     if (!file) return;
-    setBusy(true);
+    setVerifying(true);
     setRestoreError(null);
     setError(null);
     try {
@@ -48,7 +53,7 @@ export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
         err instanceof ApiError ? err.message : 'That backup file could not be verified.',
       );
     } finally {
-      setBusy(false);
+      setVerifying(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
     }
   }
@@ -60,7 +65,7 @@ export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
     try {
       await api.confirmBackupRestore(pendingRestore.restoreToken);
       setPendingRestore(null);
-      onToast('Database restored. You may need to sign in again.');
+      await onDatabaseRestored();
     } catch (err) {
       setRestoreError(
         err instanceof ApiError ? err.message : 'Restore failed. Your current data was kept.',
@@ -93,20 +98,20 @@ export function AdminBackupSection({ onToast }: AdminBackupSectionProps) {
       <button
         type="button"
         className="btn-secondary"
-        disabled={busy}
+        disabled={downloading || verifying || restoring}
         onClick={() => void handleDownloadBackup()}
       >
-        {busy ? 'Preparing Backup…' : 'Download SQLite Backup'}
+        {downloading ? 'Preparing Backup…' : 'Download SQLite Backup'}
       </button>
 
       <div style={{ marginTop: 12 }}>
         <button
           type="button"
           className="btn-secondary"
-          disabled={busy || restoring}
+          disabled={downloading || verifying || restoring}
           onClick={() => fileInputRef.current?.click()}
         >
-          {busy ? 'Verifying Backup…' : 'Restore from Backup…'}
+          {verifying ? 'Verifying Backup…' : 'Restore from Backup…'}
         </button>
         <input
           ref={fileInputRef}

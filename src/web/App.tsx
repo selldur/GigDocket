@@ -133,7 +133,7 @@ export function App() {
   useEffect(() => {
     return registerServiceWorker((applyUpdate) => {
       showToast({
-        message: 'New version of GigDocket ready.',
+        message: 'New version of HiveDocket ready.',
         actionLabel: 'Reload',
         onAction: applyUpdate,
       });
@@ -236,7 +236,7 @@ export function App() {
     return (
       <main className="auth-wrap">
         <div className="state-box">
-          <p className="muted">Loading GigDocket…</p>
+          <p className="muted">Loading HiveDocket…</p>
         </div>
       </main>
     );
@@ -304,6 +304,22 @@ export function App() {
         onPlatformsChanged={refreshPlatforms}
         onClose={() => setAccountOpen(false)}
         onToast={showToast}
+        onDatabaseRestored={async () => {
+          if (user) {
+            clearUserDrafts(user.id);
+            clearCachedActiveShift(user.id);
+            clearCachedPeriodViews(user.id);
+            clearCachedPreferences(user.id);
+            await clearQueueState(user.id);
+          }
+          clearOfflineUserHint();
+          setSyncAuthExpired(false);
+          setActiveShift(null);
+          setAccountOpen(false);
+          await checkSession();
+          setRefreshToken((n) => n + 1);
+          showToast('Database restored.');
+        }}
         onSignedOutAll={() => {
           void clearLocalUserState().then(() => {
             showToast('Signed out of all devices.');
@@ -368,8 +384,8 @@ export function App() {
     <div className="app-shell">
       <header className="top-bar">
         <div className="brand">
-          <img src="/icons/icon.svg" alt="" />
-          <span>GigDocket</span>
+          <img src="/icons/icon.svg?v=2" alt="" />
+          <span>HiveDocket</span>
         </div>
         <div className="top-actions">
           <button

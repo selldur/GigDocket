@@ -28,10 +28,14 @@ import { DesktopSidebar, type DesktopNavKey } from './DesktopSidebar.js';
 import { DesktopSummaryView } from './DesktopSummaryView.js';
 import { ShortcutsHelpModal } from './ShortcutsHelpModal.js';
 
+import { readMigratedStorage } from '../utils/storageMigration.js';
+
 type PeriodKey = 'today' | 'week' | 'month' | 'ytd' | 'all';
 
-const IRS_ENABLED_KEY = 'gigdocket_irs_enabled';
-const IRS_RATE_KEY = 'gigdocket_irs_rate_cents';
+const IRS_ENABLED_KEY = 'hivedocket_irs_enabled';
+const LEGACY_IRS_ENABLED_KEY = 'gigdocket_irs_enabled';
+const IRS_RATE_KEY = 'hivedocket_irs_rate_cents';
+const LEGACY_IRS_RATE_KEY = 'gigdocket_irs_rate_cents';
 
 const PERIOD_OPTIONS: readonly { readonly key: PeriodKey; readonly label: string }[] = [
   { key: 'today', label: 'Today' },
@@ -42,7 +46,7 @@ const PERIOD_OPTIONS: readonly { readonly key: PeriodKey; readonly label: string
 ];
 
 const VIEW_TITLES: Readonly<Record<DesktopNavKey, { readonly title: string; readonly subtitle: string }>> = {
-  summary: { title: 'Summary', subtitle: 'Overview of earnings, goals, and efficiency' },
+  summary: { title: 'Hive', subtitle: 'Overview of earnings, goals, and efficiency' },
   shifts: { title: 'Shifts', subtitle: 'Sortable ledger with inline quick-edit and bulk CSV export' },
   expenses: { title: 'Expenses', subtitle: 'Expense table with side-by-side receipt lightbox' },
   analytics: { title: 'Analytics', subtitle: 'Best driving windows and IRS mileage comparison' },
@@ -101,9 +105,9 @@ export default function DesktopShell({
   const [period, setPeriod] = useState<PeriodKey>('month');
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [stopBusy, setStopBusy] = useState(false);
-  const [irsEnabled, setIrsEnabled] = useState(() => readBool(IRS_ENABLED_KEY));
+  const [irsEnabled, setIrsEnabled] = useState(() => readBool(IRS_ENABLED_KEY, LEGACY_IRS_ENABLED_KEY));
   const [irsRateCents, setIrsRateCents] = useState(() =>
-    readPosInt(IRS_RATE_KEY, DEFAULT_IRS_RATE_CENTS),
+    readPosInt(IRS_RATE_KEY, LEGACY_IRS_RATE_KEY, DEFAULT_IRS_RATE_CENTS),
   );
 
   const dateParams = useMemo(() => {
@@ -278,13 +282,13 @@ export default function DesktopShell({
   );
 }
 
-function readBool(key: string): boolean {
-  try { return window.localStorage.getItem(key) === 'true'; } catch { return false; }
+function readBool(key: string, legacyKey: string): boolean {
+  try { return readMigratedStorage(window.localStorage, key, legacyKey) === 'true'; } catch { return false; }
 }
 
-function readPosInt(key: string, fallback: number): number {
+function readPosInt(key: string, legacyKey: string, fallback: number): number {
   try {
-    const val = Number(window.localStorage.getItem(key));
+    const val = Number(readMigratedStorage(window.localStorage, key, legacyKey));
     return Number.isInteger(val) && val > 0 ? val : fallback;
   } catch { return fallback; }
 }

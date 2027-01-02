@@ -29,6 +29,7 @@ interface AccountSheetProps {
   readonly onPlatformsChanged: () => Promise<void>;
   readonly onClose: () => void;
   readonly onToast: (message: string) => void;
+  readonly onDatabaseRestored: () => Promise<void>;
   readonly onSignedOutAll: () => void;
 }
 
@@ -47,6 +48,7 @@ export function AccountSheet({
   onPlatformsChanged,
   onClose,
   onToast,
+  onDatabaseRestored,
   onSignedOutAll,
 }: AccountSheetProps) {
   const [currentPassword, setCurrentPassword] = useState('');
@@ -294,7 +296,10 @@ export function AccountSheet({
 
       {user.role === 'admin' && (
         <>
-          <AdminBackupSection onToast={onToast} />
+          <AdminBackupSection
+            onToast={onToast}
+            onDatabaseRestored={onDatabaseRestored}
+          />
           <AdminInvitesSection open={open} onToast={onToast} />
         </>
       )}

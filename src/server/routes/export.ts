@@ -103,7 +103,7 @@ export function createExportRoutes(deps: ServerDependencies): Hono<AppEnv> {
     }
 
     const range = scopeToDateRange(scope.value);
-    const filename = `gigdocket-${exportType}-${scope.value}.csv`;
+    const filename = `hivedocket-${exportType}-${scope.value}.csv`;
     let csv: string;
     let rowCount: number;
 
@@ -217,19 +217,19 @@ export function createExportRoutes(deps: ServerDependencies): Hono<AppEnv> {
 
     const zipEntries: ZipEntryInput[] = [
       {
-        name: `gigdocket-tax-summary-${scopeStr}.csv`,
+        name: `hivedocket-tax-summary-${scopeStr}.csv`,
         data: TEXT_ENCODER.encode(summaryCsv),
         compress: true,
         modifiedAt: now,
       },
       {
-        name: `gigdocket-shifts-${scopeStr}.csv`,
+        name: `hivedocket-shifts-${scopeStr}.csv`,
         data: TEXT_ENCODER.encode(shiftsCsv),
         compress: true,
         modifiedAt: now,
       },
       {
-        name: `gigdocket-expenses-${scopeStr}.csv`,
+        name: `hivedocket-expenses-${scopeStr}.csv`,
         data: TEXT_ENCODER.encode(expensesCsv),
         compress: true,
         modifiedAt: now,
@@ -239,7 +239,7 @@ export function createExportRoutes(deps: ServerDependencies): Hono<AppEnv> {
 
     if (missingLines.length > 0) {
       const note = [
-        'One or more receipt files recorded in GigDocket were missing from disk during export:',
+        'One or more receipt files recorded in HiveDocket were missing from disk during export:',
         '',
         ...missingLines,
         '',
@@ -270,7 +270,7 @@ export function createExportRoutes(deps: ServerDependencies): Hono<AppEnv> {
 
     return c.body(new Uint8Array(zipBytes), 200, {
       'Content-Type': 'application/zip',
-      'Content-Disposition': `attachment; filename="gigdocket-tax-packet-${scopeStr}.zip"`,
+      'Content-Disposition': `attachment; filename="hivedocket-tax-packet-${scopeStr}.zip"`,
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
     });
