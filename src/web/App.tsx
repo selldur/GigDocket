@@ -384,7 +384,7 @@ export function App() {
     <div className="app-shell">
       <header className="top-bar">
         <div className="brand">
-          <img src="/icons/icon.svg" alt="" />
+          <img src="/icons/icon.svg?v=2" alt="" />
           <span>HiveDocket</span>
         </div>
         <div className="top-actions">

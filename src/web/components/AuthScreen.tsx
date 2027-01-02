@@ -74,7 +74,7 @@ export function AuthScreen({ needsBootstrap, onAuthenticated }: AuthScreenProps)
   return (
     <main className="auth-wrap">
       <div className="auth-header">
-        <img src="/icons/icon.svg" alt="HiveDocket" />
+        <img src="/icons/icon.svg?v=2" alt="HiveDocket" />
         <h1 className="page-title wordmark" aria-label="HiveDocket">
           HIVED
           <svg

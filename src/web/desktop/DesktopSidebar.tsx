@@ -62,7 +62,7 @@ export function DesktopSidebar({
   return (
     <aside className="desk-sidebar" aria-label="Desktop navigation">
       <div className="desk-brand">
-        <img src="/icons/icon.svg" alt="" />
+        <img src="/icons/icon.svg?v=2" alt="" />
         <span>HiveDocket</span>
         <span className="desk-brand-tag">SixCell</span>
       </div>
